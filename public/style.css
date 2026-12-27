@@ -82,11 +82,25 @@ header .row {
   height: 78px;
 }
 .logo {
-  display:flex;align-items:center;gap:.2em;flex:none;
-  font:900 28px Manrope,sans-serif;letter-spacing:-.065em;
-  padding:0;background:transparent;color:var(--ink);
+  position:relative;
+  flex:none;
+  width:148px;
+  aspect-ratio:780 / 242;
+  overflow:hidden;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  background:#fff;
 }
-.logo img { width:1.2em; height:1.2em }
+.logo img {
+  position:absolute;
+  width:131.2821%;
+  max-width:none;
+  height:auto;
+  left:50%;
+  top:50%;
+  transform:translate(-50%, -50%);
+}
 #locationBtn {
   font-size: 14px;
   margin-left: 12px;
@@ -437,7 +451,7 @@ button:focus-visible {
     gap: 8px;
   }
   .logo {
-    font-size:clamp(18px,5vw,23px);
+    width:clamp(92px,29vw,130px);
   }
   #locationBtn {
     font-size: 12px;
