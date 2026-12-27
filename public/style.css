@@ -1015,3 +1015,6 @@ dialog .photo {
 #switchMode{text-decoration:underline;text-underline-offset:4px}
 #notice{color:#ad2525;font-size:14px}
 @media(max-width:760px){#entry{display:flex;flex-direction:column}.pitch{min-height:23dvh;padding:24px;font-size:34px;background-position:center 42%}.access{padding:26px 7%}#login h1{font-size:31px;margin-top:20px}#login p{margin-bottom:18px}#login .logo{width:130px}}
+#googleButton{display:flex;justify-content:center;min-height:40px}
+.orLogin{display:flex;align-items:center;gap:12px;color:#657080;font-size:13px;margin:20px 0}
+.orLogin:before,.orLogin:after{content:"";flex:1;height:1px;background:#dbe1e6}

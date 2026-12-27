@@ -7,7 +7,10 @@ async function authRequest(body){
  return data
 }
 function enterSite(player){
- if(!player.account)return
+ if(!player.account){
+   if(player.googleClientId)loadGoogle(player.googleClientId)
+   return
+ }
  window.player=player
  form.reset()
  const script=document.createElement('script')
@@ -45,3 +48,24 @@ form.onsubmit=async e=>{
  catch(err){noticeBox.textContent=err.message;submit.disabled=false}
 }
 authRequest().then(enterSite).catch(()=>noticeBox.textContent='Unable to check your session. Please try signing in.').finally(()=>submit.disabled=false)
+
+function loadGoogle(clientId){
+ const script=document.createElement('script')
+ script.src='https://accounts.google.com/gsi/client'
+ script.async=true
+ script.onload=()=>{
+   if(!form.isConnected || !window.google?.accounts)return
+   const block=document.createElement('div')
+   block.innerHTML='<div id="googleButton"></div><div class="orLogin">or use your username</div>'
+   form.querySelector('label').before(block)
+   google.accounts.id.initialize({client_id:clientId,auto_select:false,callback:async({credential})=>{
+     if(submit.disabled)return
+     submit.disabled=true
+     noticeBox.textContent=''
+     try{enterSite(await authRequest({action:'google',credential}))}
+     catch(e){noticeBox.textContent=e.message;submit.disabled=false}
+   }})
+   google.accounts.id.renderButton(block.firstChild,{theme:'outline',size:'large',text:'continue_with',shape:'pill',width:Math.min(394,form.clientWidth)})
+ }
+ document.head.append(script)
+}
