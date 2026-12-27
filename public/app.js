@@ -115,7 +115,7 @@ function render() {
     icon("map-pin") + areasList[db.area] + icon("chevron-down");
   main.innerHTML =
     [home, planner, personal, community, experiences][tab]() +
-    '<small class="note">Slotzo preview · Sample listings and prices · Activity saved on this browser only</small>';
+    '<small class="note">Slotzo preview · Sample listings and prices · Use the same browser to access your bookings</small>';
   paint();
 }
 function areas() {
@@ -233,10 +233,27 @@ function free(id, d, t) {
     !db.bookings.some((b) => b.id === id && b.d === d && b.t === t)
   );
 }
-function details(id, d = day(1), time = "") {
+async function bookingRequest(path='',method='GET',data){
+  const res=await fetch('/api/bookings'+path,{method,headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)})
+  const result=await res.json()
+  if(res.status===503 && result.mode==='local')return null
+  if(!res.ok)throw new Error(res.status===409?'That slot was just taken. Choose another time.':'Could not update bookings. Check My bookings and try again.')
+  return result
+}
+function problem(err){popup('<h2>Booking unavailable</h2><p>'+safe(err.message)+'</p>'+btn('My bookings','historyView()'))}
+let cloud=false
+async function details(id, d = day(1), time = "") {
+  popup('<p>Checking availability…</p>')
+  const marker=dlg.querySelector('section').firstChild
+  let busy
+  try{
+    busy=await bookingRequest('?id='+id+'&d='+encodeURIComponent(d))
+  }catch(e){if(marker.isConnected && dlg.open)problem(e);return}
+  if(!marker.isConnected||!dlg.open)return
+  cloud=busy!==null
   const v = venues[id];
   popup(
-    `<h2>${v.name}</h2>${pic(v.img)}<h3>${v.s} · ${v.area}</h3><p>Sample venue · Changing rooms and drinking water. Bring your own gear. One-hour slots, Bengaluru time.</p>${dateField(d)}<div class="actions">${times.map((t) => (free(id, d, t) ? btn(t, `review(${id},'${d}','${t}')`, time === t ? "chip active" : "chip") : `<button class="chip" disabled>${t}</button>`)).join("")}</div><p>Choose a demo slot · ${price(v)}</p>`,
+    `<h2>${v.name}</h2>${pic(v.img)}<h3>${v.s} · ${v.area}</h3><p>Sample venue · Changing rooms and drinking water. Bring your own gear. One-hour slots, Bengaluru time.</p>${dateField(d)}<div class="actions">${times.map((t) => (free(id, d, t) && !busy?.includes(t) ? btn(t, `review(${id},'${d}','${t}')`, time === t ? "chip active" : "chip") : `<button class="chip" disabled>${t}</button>`)).join("")}</div><p>Choose a demo slot · ${price(v)}</p>`,
   );
   dlg.querySelector("input").onchange = (e) => {
     if (e.target.validity.valid) details(id, e.target.value);
@@ -248,7 +265,16 @@ function review(id, d, t) {
     `<h2>Review booking</h2><h3>${v.name}</h3><p>${v.area} · ${d} at ${t} IST<br>60 minutes · Total ${money(db.offer ? v.cost * 0.8 : v.cost)} ${db.offer ? "(20% off)" : ""}</p><p>Demo only. No payment or real reservation. Cancel from My bookings before the start time.</p><div class="actions">${btn("Back", `details(${id},'${d}')`)}${btn("Confirm demo", `book(${id},'${d}','${t}')`, "cta")}</div>`,
   );
 }
-function book(id, d, t) {
+async function book(id, d, t) {
+  if(cloud){
+    popup('<p>Reserving demo slot…</p>')
+    try{
+      if(!await bookingRequest('','POST',{id,d,t,offer:!!db.offer}))throw new Error('Booking service unavailable.')
+      db.offer=false
+      save()
+      return historyView(true)
+    }catch(e){return problem(e)}
+  }
   db.bookings = JSON.parse(localStorage.slotzo || "{}").bookings || [];
   if (!free(id, d, t)) return details(id, d);
   db.bookings.unshift({
@@ -261,16 +287,36 @@ function book(id, d, t) {
   save();
   historyView(true);
 }
-function historyView(done = false) {
+let shown=[]
+async function cancelBooking(i){
+  const entry=shown[i]
+  if(entry.remote){
+    try{
+      if(!await bookingRequest('','DELETE',entry))throw new Error('Booking service unavailable.')
+    }catch(e){return problem(e)}
+  }else{
+    db.bookings=db.bookings.filter(b=>b!==entry)
+    save()
+  }
+  historyView()
+}
+async function historyView(done = false) {
+  popup('<p>Loading bookings…</p>')
+  const marker=dlg.querySelector('section').firstChild
+  try{
+    const remote=await bookingRequest()
+    if(!marker.isConnected||!dlg.open)return
+    shown=[...(remote||[]).map(b=>({...b,remote:true})),...db.bookings]
+  }catch(e){return problem(e)}
   popup(
     row(done ? "Demo confirmed" : "My bookings") +
       db.rsvps
         .map((i) => btn(events[i][0], "eventDetails(" + i + ")"))
         .join(" ") +
-      (db.bookings
+      (shown
         .map(
           ({ id, d, t, total }, i) =>
-            `<div class="panel"><h3>${venues[id].name}</h3><p>${d} · ${t} IST · ₹${total ?? venues[id].cost} · Demo</p>${future(d, t) ? btn("Cancel booking", `db.bookings.splice(${i},1);save();historyView()`) : "Past booking"}</div>`,
+            `<div class="panel"><h3>${venues[id].name}</h3><p>${d} · ${t} IST · ₹${total ?? venues[id].cost} · Demo</p>${future(d, t) ? btn("Cancel booking", `cancelBooking(${i})`) : "Past booking"}</div>`,
         )
         .join("") || "<p>No sports bookings yet.</p>"),
   );
