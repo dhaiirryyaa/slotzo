@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="slotzo.svg" />
+    <title>Slotzo • Bengaluru sports & experiences</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <button class="logo" onclick="go(0)"><img src="slotzo.svg" alt="" />Slotzo</button
+        ><button id="locationBtn" onclick="areas()"></button>
+        <nav></nav>
+        <button
+          class="circle"
+          aria-label="Notifications"
+          onclick="historyView()"
+        >
+          <i data-lucide="bell"></i></button
+        ><button class="avatar" aria-label="My profile" onclick="profile()">
+          <i data-lucide="user-round"></i>
+        </button>
+      </div>
+    </header>
+    <main class="wrap"></main>
+    <dialog>
+      <button class="close circle" aria-label="Close" onclick="dlg.close()">
+        ✕
+      </button>
+      <section></section>
+    </dialog>
+    <script src="lucide.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
