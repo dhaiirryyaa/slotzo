@@ -1,0 +1,1 @@
+For completed changes to Slotzo, run relevant checks, commit the requested files and push to GitHub main unless the user requests otherwise. This checkout has a local post-commit hook that pushes main to origin. Verify the remote commit and the automatic Vercel deployment on https://slotzo.in. Never commit secrets or unrelated edits.
