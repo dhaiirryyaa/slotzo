@@ -50,7 +50,8 @@ const venues = [
   cost: [400, 1200, 900, 600, 550, 250, 700, 300, 350][i],
   img: [6, 2, 3, 7, 4, 5, 8, 9, 1][i],
 }));
-const db = JSON.parse(localStorage.slotzo || "null") || {
+const storageKey="slotzo:"+window.player.account;
+const db = JSON.parse(localStorage[storageKey] || "null") || {
   area: 0,
   liked: [],
   interests: [],
@@ -60,7 +61,7 @@ const db = JSON.parse(localStorage.slotzo || "null") || {
   theme: 0,
   name: "",
 };
-const save = () => (localStorage.slotzo = JSON.stringify(db)),
+const save = () => (localStorage[storageKey] = JSON.stringify(db)),
   safe = (s) =>
     String(s)
       .replaceAll("&", "&amp;")
@@ -115,7 +116,7 @@ function render() {
     icon("map-pin") + areasList[db.area] + icon("chevron-down");
   main.innerHTML =
     [home, planner, personal, community, experiences][tab]() +
-    '<small class="note">Slotzo preview · Sample listings and prices · Use the same browser to access your bookings</small>';
+    '<small class="note">Slotzo preview · Sample listings and prices · Bookings saved to your account</small>';
   paint();
 }
 function areas() {
@@ -135,7 +136,7 @@ function areas() {
 }
 function profile() {
   popup(
-    `<h2>My profile</h2><label>Display name<input maxlength="35" value="${safe(db.name)}" onchange="db.name=this.value;save()"></label><label>Appearance<select onchange="db.theme=this.selectedIndex;theme();save()">${options(["Light", "Dark", "System"], db.theme)}</select></label><div class="actions">${btn("My bookings", "historyView()")}${btn("Saved venues", "saved()")}</div><p>This profile stays on this device.</p>${btn("Done", "dlg.close()", "cta")}`,
+    `<h2>My profile</h2><label>Display name<input maxlength="35" value="${safe(db.name)}" onchange="db.name=this.value;save()"></label><label>Appearance<select onchange="db.theme=this.selectedIndex;theme();save()">${options(["Light", "Dark", "System"], db.theme)}</select></label><div class="actions">${btn("My bookings", "historyView()")}${btn("Saved venues", "saved()")}</div><p>Signed in as @${safe(window.player.username)}</p><button onclick="signOut(this)">Sign out</button><p>Preferences stay on this device.</p>${btn("Done", "dlg.close()", "cta")}`,
   );
 }
 function options(list, k = 0) {
@@ -235,6 +236,7 @@ function free(id, d, t) {
 }
 async function bookingRequest(path='',method='GET',data){
   const res=await fetch('/api/bookings'+path,{method,headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)})
+  if(res.status===401){location.reload();throw Error('Sign in again.')}
   const result=await res.json()
   if(res.status===503 && result.mode==='local')return null
   if(!res.ok)throw new Error(res.status===409?'That slot was just taken. Choose another time.':'Could not update bookings. Check My bookings and try again.')
@@ -275,7 +277,7 @@ async function book(id, d, t) {
       return historyView(true)
     }catch(e){return problem(e)}
   }
-  db.bookings = JSON.parse(localStorage.slotzo || "{}").bookings || [];
+  db.bookings = JSON.parse(localStorage[storageKey] || "{}").bookings || [];
   if (!free(id, d, t)) return details(id, d);
   db.bookings.unshift({
     id,

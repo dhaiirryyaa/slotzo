@@ -993,3 +993,25 @@ dialog .photo {
     font-size: 10px;
   }
 }
+.locked>header,.locked>main{display:none}
+#entry{display:grid;grid-template-columns:1.15fr 1fr;min-height:100dvh;background:white;color:#101829}
+.pitch{background:linear-gradient(180deg,#081e1908 20%,#071b18ee),url(6.jpg) center/cover;display:flex;align-items:end;padding:6vw;color:white;font:900 clamp(40px,5vw,88px)/1.06 Manrope;letter-spacing:-.065em}
+.pitch span{color:#c1fa45}
+.access{display:grid;place-items:center;padding:40px 7%}
+#login{width:min(100%,394px);display:block;margin:auto}
+#login .logo{width:156px;margin-left:-5px}
+#login h1{font:850 38px/1.15 Manrope;letter-spacing:-1.7px;margin:42px 0 10px}
+#login p{color:#596474;font-size:15px;line-height:1.6;margin:0 0 29px}
+#login label{display:block;font-size:14px;margin:19px 0;color:#182233}
+#login input{display:block;margin-top:8px;width:100%;padding:15px 16px;border:1px solid #d8dee4;border-radius:13px;color:#101829;background:#fafbfc;font:550 16px Manrope}
+#login input:focus{outline:2px solid #86c635}
+.passwordBox{display:block;position:relative}
+#login input[name=password]{padding-right:72px}
+#login button{background:none;color:#14200e;font:800 14px Manrope;padding:0;border:0}
+#reveal{position:absolute;right:16px;top:50%;transform:translateY(-50%)}
+#login .enter{width:100%;border-radius:14px;background:#c1fa45;padding:16px;font-size:16px;margin-top:9px}
+#login .enter:hover{background:#afe935}
+#login .switch{text-align:center;margin:24px 0 0}
+#switchMode{text-decoration:underline;text-underline-offset:4px}
+#notice{color:#ad2525;font-size:14px}
+@media(max-width:760px){#entry{display:flex;flex-direction:column}.pitch{min-height:23dvh;padding:24px;font-size:34px;background-position:center 42%}.access{padding:26px 7%}#login h1{font-size:31px;margin-top:20px}#login p{margin-bottom:18px}#login .logo{width:130px}}

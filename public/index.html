@@ -8,7 +8,22 @@
     <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="locked">
+    <div id="entry">
+      <div class="pitch"><div>Find your court.<br><span>Play your game.</span></div></div>
+      <div class="access">
+        <form id="login">
+          <div class="logo"><img src="slotzo-brand.png" alt="SlotZo"></div>
+          <h1 id="welcome">Welcome back</h1>
+          <p id="introLogin">Sign in to explore venues and manage bookings.</p>
+          <label>Username<input required name="username" autocomplete="username" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3–24 letters, numbers or underscores" placeholder="Your username" autocapitalize="none"></label>
+          <label>Password<span class="passwordBox"><input required name="password" autocomplete="current-password" type="password" minlength="8" maxlength="100" placeholder="At least 8 characters"><button type="button" id="reveal">Show</button></span></label>
+          <div role="alert" id="notice"></div>
+          <button class="enter" disabled>Sign in</button>
+          <p class="switch"><span>New to SlotZo?</span> <button type="button" id="switchMode">Create account</button></p>
+        </form>
+      </div>
+    </div>
     <header>
       <div class="wrap row">
         <button class="logo" onclick="go(0)"><img src="slotzo-brand.png" alt="SlotZo" /></button
@@ -33,6 +48,6 @@
       <section></section>
     </dialog>
     <script src="lucide.js"></script>
-    <script src="app.js"></script>
+    <script src="login.js"></script>
   </body>
 </html>
