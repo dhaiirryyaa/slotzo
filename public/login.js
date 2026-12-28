@@ -1,10 +1,15 @@
 const form=document.querySelector('#login'), submit=form.querySelector('.enter'), noticeBox=form.querySelector('#notice'), secret=form.elements.password
 let signupMode=false
 let installPrompt
+window.slotzoInstall=async()=>{
+ if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return true}
+ alert(/iphone|ipad|ipod/i.test(navigator.userAgent)?'Tap Share, then Add to Home Screen.':'Open your browser menu and choose Install app or Add to Home screen.')
+ return false
+}
 window.addEventListener('beforeinstallprompt', event => {
  event.preventDefault(); installPrompt=event
  const button=document.createElement('button'); button.type='button'; button.className='installApp'; button.textContent='＋ Install Slotzo';
- button.onclick=async()=>{button.disabled=true;installPrompt?.prompt();await installPrompt?.userChoice;installPrompt=null;button.remove()}
+ button.onclick=async()=>{button.disabled=true;await window.slotzoInstall();button.remove()}
  form.append(button)
 })
 async function authRequest(body){
