@@ -1,23 +1,5 @@
 const form=document.querySelector('#login'), submit=form.querySelector('.enter'), noticeBox=form.querySelector('#notice'), secret=form.elements.password
 let signupMode=false
-let installPrompt
-window.slotzoInstall=async()=>{
- if(installPrompt){
-   const prompt=installPrompt
-   installPrompt=null
-   try{await prompt.prompt();await prompt.userChoice;return}catch{}
- }
- document.querySelector('#installHelp').showModal()
-}
-window.addEventListener('beforeinstallprompt', event => {
- event.preventDefault(); installPrompt=event
-})
-function installed(){
- document.querySelector('#download').hidden=true
- document.body.classList.add('installed')
-}
-if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)installed()
-window.addEventListener('appinstalled',installed)
 async function authRequest(body){
  const response=await fetch('/api/session',body?{method:'POST',headers:{'X-Slotzo':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
  const data=await response.json()

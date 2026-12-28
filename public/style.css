@@ -437,18 +437,6 @@ select {
 button:focus-visible {
   outline: 3px solid #709a29;
 }
-.installApp {
-  width: 100%;
-  padding: 12px 16px;
-  margin-top: 14px;
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel) 70%, transparent);
-  box-shadow: inset 0 1px #ffffff80;
-  backdrop-filter: blur(18px);
-}
-.installCard { padding:15px; border:1px solid color-mix(in srgb, var(--lime) 45%, var(--line)); border-radius:16px; background:linear-gradient(135deg,#c1fc4522,transparent); margin:14px 0 18px; }
-.installCard p { margin:5px 0 10px; font-size:13px; }
 @media (max-width: 1050px) {
   nav {
     position: fixed;
@@ -1063,9 +1051,6 @@ dialog .photo {
 .wordmark{font-size:26px;font-weight:850;letter-spacing:-1.4px}
 .wordmark img{margin-right:8px}
 .wordmark span{color:#70d900}
-#download{background:var(--lime);color:#101829;border-radius:30px;padding:12px 16px;font-size:13px;gap:7px}
-#download[hidden],.installed .installCard{display:none}
-#download svg{width:17px}
 #entry{min-height:calc(100dvh - 68px)}
 #login h1{margin-top:0}
 #locationBtn{border:0;margin:0 auto 0 0;padding:0}

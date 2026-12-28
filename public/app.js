@@ -136,7 +136,7 @@ function areas() {
 }
 function profile() {
   popup(
-    `<h2>My profile</h2><label>Display name<input maxlength="35" value="${safe(db.name)}" onchange="db.name=this.value;save()"></label><label>Appearance<select onchange="db.theme=this.selectedIndex;theme();save()">${options(["Light", "Dark", "System"], db.theme)}</select></label><div class="actions">${btn("My bookings", "historyView()")}${btn("Saved venues", "saved()")}</div><div class="installCard"><b>Take Slotzo with you</b><p>Install the faster app-like version on your phone.</p>${btn("Install Slotzo", "slotzoInstall()", "cta")}</div><p>Signed in as @${safe(window.player.username)}</p><button onclick="signOut(this)">Sign out</button><p>Preferences stay on this device.</p>${btn("Done", "dlg.close()", "cta")}`,
+    `<h2>My profile</h2><label>Display name<input maxlength="35" value="${safe(db.name)}" onchange="db.name=this.value;save()"></label><label>Appearance<select onchange="db.theme=this.selectedIndex;theme();save()">${options(["Light", "Dark", "System"], db.theme)}</select></label><div class="actions">${btn("My bookings", "historyView()")}${btn("Saved venues", "saved()")}</div><p>Signed in as @${safe(window.player.username)}</p><button onclick="signOut(this)">Sign out</button><p>Preferences stay on this device.</p>${btn("Done", "dlg.close()", "cta")}`,
   );
 }
 function options(list, k = 0) {
