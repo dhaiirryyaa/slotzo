@@ -1,6 +1,6 @@
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
-const ownerLogin=new URLSearchParams(location.search).get('owner')==='1'
+const ownerLogin=location.pathname==='/mobile.html'&&new URLSearchParams(location.search).get('owner')==='1'
 if(ownerLogin){
  document.querySelector('#city').textContent='Venue management'
  document.querySelector('#welcome').textContent='Partner with us'
@@ -71,13 +71,16 @@ function saveListed(i){
 }
 function mobileFeed(){
  const term=root.querySelector('input').value.toLowerCase().trim()
- const items=listings.map((v,i)=>{
+ let items=listings.map((v,i)=>{
   const liked=db.savedListings.includes(v.id)
   if((mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
   const photo=covers[sportsList.indexOf(v.sport)]||1
   return `<article class="card"><button onclick="mobileSchedule(${i})"><img class="photo" src="/${photo}.jpg" alt="Illustrative sport photo"><div class="info"><h3>${safe(v.name)}</h3><p>${safe(v.sport)} · ${safe(v.area)}<br>${safe(v.hours)}</p><div class="row">₹${v.price} / hr <small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
  }).join('')
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':'Venues in Bengaluru',btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>'+(listings.length?'No matching venues.':'No venues published yet.')+'</p>')+'</div>'
+ if(!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
+  items+='<article class="card"><button onclick="details(10)">'+pic('paint')+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
+ }
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':'Venues in Bengaluru',btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>No matching venues.</p>')+'</div>'
  paint()
 }
 async function mobileApi(path,data){

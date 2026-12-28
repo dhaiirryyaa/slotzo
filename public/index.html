@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="slotzo-build" content="development" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="court.svg" />
     <title>Slotzo • Bengaluru sports & experiences</title>
@@ -11,10 +12,10 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body class="locked">
+  <body class="locked" data-mobile="true">
     <div class="appTop">
       <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
-      <a class="chip active" href="/mobile.html?owner=1">Partner with us</a>
+      <a id="partnerEntry" class="chip active" href="/mobile.html?owner=1">Partner with us</a>
     </div>
     <div id="entry">
       <div class="pitch"><div>Find your court.<br><span>Play your game.</span></div></div>
@@ -30,22 +31,7 @@
         </form>
       </div>
     </div>
-    <header>
-      <div class="wrap row">
-        <button id="locationBtn" onclick="areas()"></button>
-        <nav></nav>
-        <button
-          class="circle"
-          aria-label="Notifications"
-          onclick="historyView()"
-        >
-          <i data-lucide="bell"></i></button
-        ><button class="avatar" aria-label="My profile" onclick="profile()">
-          <i data-lucide="user-round"></i>
-        </button>
-      </div>
-    </header>
-    <div class="wrap" style="padding-top:12px"><a href="/venues.html">Explore owner-listed venues →</a></div>
+    <header><div class="wrap row"><nav></nav></div></header>
     <main class="wrap"></main>
     <dialog id="contentDialog">
       <button class="close circle" aria-label="Close" onclick="dlg.close()">
@@ -54,6 +40,8 @@
       <section></section>
     </dialog>
     <script src="lucide.js"></script>
+    <script src="venues.js"></script>
+    <script src="mobile.js"></script>
     <script src="login.js"></script>
     <script>
       if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' });

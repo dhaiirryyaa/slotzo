@@ -308,13 +308,10 @@ async function historyView(done = false) {
   try{
     const remote=await bookingRequest()
     if(!marker.isConnected||!dlg.open)return
-    shown=[...(remote||[]).map(b=>({...b,remote:true})),...db.bookings]
+    shown=[...(remote||[]).map(b=>({...b,remote:true})),...db.bookings].filter(b=>b.id===10)
   }catch(e){return problem(e)}
   popup(
-    row(done ? "Demo confirmed" : "My bookings") +
-      db.rsvps
-        .map((i) => btn(events[i][0], "eventDetails(" + i + ")"))
-        .join(" ") +
+    row(done ? "Demo confirmed" : "Paintball demo bookings") +
       (shown
         .map(
           ({ id, d, t, total }, i) =>

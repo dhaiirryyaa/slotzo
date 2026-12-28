@@ -14,7 +14,7 @@ function enterSite(player){
  window.player=player
  form.reset()
  const script=document.createElement('script')
- script.src=document.body.dataset.mobile?'/app.js':document.body.dataset.owner?'/venues.js':'/app.js'
+ script.src=document.body.dataset.mobile?'/app.js?v='+currentBuild:document.body.dataset.owner?'/venues.js':'/app.js'
  script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked')}
  script.onerror=()=>noticeBox.textContent='Could not load the site. Refresh to retry.'
  document.body.append(script)
