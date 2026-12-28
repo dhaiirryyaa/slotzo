@@ -83,7 +83,74 @@ public class Main extends Activity {
  Object active;
  final String calendarPath="venues?view=calendar";
  final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
- protected void onResume(){super.onResume();foreground=true;}
+ protected void onResume(){
+  super.onResume();foreground=true;
+  if(!checkingUpdate&&android.os.SystemClock.elapsedRealtime()-lastCheck>=900000)checkUpdate(false);
+ }
+ boolean checkingUpdate;
+ long lastCheck=-900000;
+ AlertDialog updateDialog;
+ void openUpdate(String url){
+  try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
+  catch(android.content.ActivityNotFoundException e){toast("Open "+url+" in your browser.");}
+ }
+ void checkUpdate(boolean manual){
+  if(checkingUpdate||updateDialog!=null)return;
+  if("com.android.vending".equals(getPackageManager().getInstallerPackageName(getPackageName()))){
+   if(manual)openUpdate("https://play.google.com/store/apps/details?id="+getPackageName());
+   return;
+  }
+  checkingUpdate=true;
+  lastCheck=android.os.SystemClock.elapsedRealtime();
+  if(manual)toast("Checking for updates…");
+  new Thread(()->{
+   HttpURLConnection connection=null;
+   try{
+    connection=(HttpURLConnection)new URL("https://slotzo.in/android-release.json").openConnection();
+    connection.setUseCaches(false);connection.setInstanceFollowRedirects(false);
+    connection.setConnectTimeout(6000);connection.setReadTimeout(6000);
+    connection.setRequestProperty("Cache-Control","no-cache");
+    if(connection.getResponseCode()!=200)throw new IOException();
+    StringBuilder body=new StringBuilder();
+    try(Reader stream=new InputStreamReader(connection.getInputStream(),"UTF-8")){
+     int ch;
+     while((ch=stream.read())!=-1){
+      if(body.length()>4096)throw new IOException();
+      body.append((char)ch);
+     }
+    }
+    JSONObject release=new JSONObject(body.toString());
+    int installed=getPackageManager().getPackageInfo(getPackageName(),0).versionCode;
+    int latest=release.getInt("versionCode"),minimum=release.getInt("minimumVersionCode");
+    String version=release.getString("versionName"),notes=release.getString("notes");
+    if(!version.matches("[0-9]+([.][0-9]+){1,2}")||minimum<1||latest<minimum)throw new IOException();
+    runOnUiThread(()->{
+     checkingUpdate=false;
+     if(!foreground||isFinishing()||isDestroyed()){lastCheck=-900000;return;}
+     if(latest<=installed){if(manual)toast("SlotZo is up to date.");return;}
+     boolean required=installed<minimum;
+     AlertDialog.Builder dialog=new AlertDialog.Builder(this)
+      .setTitle("SlotZo "+version+(required?" required":" available"))
+      .setMessage(notes+"\n\nOpen the downloaded APK and tap Update to finish.")
+      .setCancelable(!required)
+      .setPositiveButton("Update now",(d,i)->{
+       openUpdate("https://slotzo.in/SlotZo-"+version+".apk");
+       if(required)finish();
+      });
+     if(required)dialog.setNegativeButton("Exit",(d,i)->finish());
+     else dialog.setNegativeButton("Later",null);
+     updateDialog=dialog.create();
+     updateDialog.setOnDismissListener(d->updateDialog=null);
+     updateDialog.show();
+    });
+   }catch(Exception e){
+    runOnUiThread(()->{
+     checkingUpdate=false;lastCheck=android.os.SystemClock.elapsedRealtime()-840000;
+     if(manual&&foreground)toast("Could not check for updates. Try again later.");
+    });
+   }finally{if(connection!=null)connection.disconnect();}
+  },"SlotZo-update").start();
+ }
  protected void onPause(){foreground=false;super.onPause();}
  void watch(String url,Result draw){
   LinearLayout target=page;
@@ -318,6 +385,7 @@ public class Main extends Activity {
  }
  void settings(){
   screen("My account",true);
+  button("Check for updates",()->checkUpdate(true),false);
   button("Manage my venues",()->directory(true),false);
   button("Sign out",()->api("session","POST",json("action","logout"),s->{cookie="";login(false);}),false);
   text("Delete account",20,-1);
