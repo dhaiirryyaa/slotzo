@@ -1,6 +1,13 @@
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
-const ownerLogin=!!document.body.dataset.owner
+const ownerLogin=new URLSearchParams(location.search).get('owner')==='1'
+if(ownerLogin){
+ document.querySelector('#city').textContent='Venue management'
+ document.querySelector('#welcome').textContent='Partner with us'
+ document.querySelector('.pitch').innerHTML='<div>List your venue.<br><span>Manage bookings.</span></div>'
+ document.querySelector('#partnerEntry').href='/mobile.html'
+ document.querySelector('#partnerEntry').textContent='Back to player login'
+}
 const tabsForApp=ownerLogin?[3,2,4]:[0,1,2,4]
 let mobileSaved=false, mobileIndex=0, generation=0, refreshTimer
 window.slotzoBack=()=>{
@@ -19,15 +26,15 @@ async function checkInterface(){
   if(!build||build===currentBuild||document.hidden)return
   if(document.querySelector('dialog[open],.ownerForm,main input:focus,main select:focus,#login .enter:disabled'))return
   if(!window.player&&[...document.querySelectorAll('#login input')].some(input=>input.value))return
-  if(window.player)sessionStorage.setItem('resumeTab'+location.pathname,String(mobileIndex))
+  if(window.player)sessionStorage.setItem('resumeTab'+location.pathname+location.search,String(mobileIndex))
   location.reload()
  }catch{}
 }
 setInterval(checkInterface,60000)
 document.addEventListener('visibilitychange',checkInterface)
 function mobileTab(i){
- const restored=sessionStorage.getItem('resumeTab'+location.pathname)
- sessionStorage.removeItem('resumeTab'+location.pathname)
+ const restored=sessionStorage.getItem('resumeTab'+location.pathname+location.search)
+ sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
  if(restored&&/^[0-4]$/.test(restored))i=Number(restored)
  if(!tabsForApp.includes(i))i=tabsForApp[0]
  mobileIndex=i
@@ -40,11 +47,15 @@ function mobileTab(i){
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(ownerLogin)
  if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
+ if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink())
  paint()
+}
+function partnerLink(){
+ return ownerLogin?'<a class="chip active wideBtn" href="/mobile.html">Back to player home →</a>':'<a class="chip active wideBtn" href="/mobile.html?owner=1">Partner with us →</a>'
 }
 async function mobileHome(){
  const key=generation
- root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'
+ root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'+partnerLink()
  try{
   const data=await mobileApi('?view=directory')
   if(key!==generation)return
@@ -78,7 +89,7 @@ async function mobileApi(path,data){
 }
 async function mobileDirectory(owner){
  const key=generation
- root.innerHTML='<h2>'+(owner?'Owner dashboard':'Listed venues')+'</h2>'+(owner?btn('Upcoming bookings','mobileBookings(true)','cta')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
+ root.innerHTML=(owner?partnerLink():'')+'<h2>'+(owner?'Partner with us':'Listed venues')+'</h2>'+(owner?btn('Upcoming bookings','mobileTab(2)','cta')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
  try{
   const data=await mobileApi(owner?'':'?view=directory')
   if(key!==generation||!root.querySelector('section'))return

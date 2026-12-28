@@ -8,11 +8,11 @@ function layout(content){
  if(document.body.dataset.mobile){root.innerHTML=content;return}
  root.innerHTML=`<div class="bar" style="flex-wrap:wrap;margin-top:0">
  <a href="/" class="wordmark" style="text-decoration:none"><img width="36" src="court.svg" alt="">SlotZo<span>.</span></a>
- <div class="actions"><a href="${ownerMode?'venues':'owners'}.html">${ownerMode?'View directory':'List your venue'}</a>
+ <div class="actions"><a href="${ownerMode?'venues.html':'mobile.html?owner=1'}">${ownerMode?'View directory':'Partner with us'}</a>
  ${ownerMode?'<button class="chip" onclick="signOut(this)">Sign out</button>':''}</div></div>`+content
 }
 async function request(data){
- const response=await fetch('/api/venues'+(ownerMode?'':'?view=directory'),data?{method:'POST',headers:{'X-Slotzo':'1','Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ const response=await fetch('/api/venues'+(ownerMode||data?'':'?view=directory'),data?{method:'POST',headers:{'X-Slotzo':'1','Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(response.status===401)location.reload()
  if(!response.ok)throw Error(response.status===400?'Check all fields, including the 10-digit contact number.':'Unable to update listings. Please retry.')
  return response.json()

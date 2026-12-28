@@ -7,12 +7,7 @@ jar=$ANDROID_HOME/platforms/android-36/android.jar
 mkdir -p "$build/res/drawable-nodpi" "$build/classes"
 cp -R drawable "$build/res/"
 manifest=AndroidManifest.xml
-if [ "${1:-}" = partner ]; then
-  manifest=PartnerManifest.xml
-  cp partner-icon.xml "$build/res/drawable/icon.xml"
-else
-  cp ../public/icon-192.png "$build/res/drawable-nodpi/icon.png"
-fi
+cp ../public/icon-192.png "$build/res/drawable-nodpi/icon.png"
 cp ../public/icons/*.png "$build/res/drawable-nodpi/"
 mkdir -p "$build/res/raw"
 cp ../public/icons/LICENSE.txt "$build/res/raw/sport_icons_license.txt"
