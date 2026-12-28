@@ -33,7 +33,7 @@ public class Main extends Activity {
   getWindow().setNavigationBarColor(ink);
   login(false);
  }
- protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
+ protected void onDestroy(){timer.removeCallbacksAndMessages(null);worker.shutdownNow();super.onDestroy();}
  public void onBackPressed(){if(busy)return;if(sub)home(lastSearch);else super.onBackPressed();}
  void screen(String title,boolean secondary){
   sub=secondary;
@@ -79,29 +79,167 @@ public class Main extends Activity {
   GradientDrawable bg=new GradientDrawable();bg.setColor(ink);bg.setCornerRadius(dp(20));img.setBackground(bg);img.setClipToOutline(true);
   add(img,dp(145));
  }
- void openPortal(String page){
-  try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://slotzo.in/"+page+".html")));}
-  catch(android.content.ActivityNotFoundException e){toast("Open slotzo.in/"+page+".html in a browser.");}
+ boolean ownerLogin,foreground;
+ Object active;
+ final String calendarPath="venues?view=calendar";
+ final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+ protected void onResume(){super.onResume();foreground=true;}
+ protected void onPause(){foreground=false;super.onPause();}
+ void watch(String url,Result draw){
+  LinearLayout target=page;
+  TextView status=text("Checking availability…",13,0xffb5c4d6);
+  int fixed=page.getChildCount();
+  Runnable task=new Runnable(){
+   String previous="";
+   public void run(){
+    if(target!=page||isDestroyed())return;
+    if(foreground&&!busy){
+     status.setText("Refreshing · IST");
+     api(url,"GET",null,s->{
+      if(page!=target)return;
+      status.setText("Updated "+LocalTime.now(ist).withNano(0)+" IST · every 5s");
+      String current=s+LocalDateTime.now(ist).getHour();
+      if(!previous.equals(current)){
+       page.removeViews(fixed,page.getChildCount()-fixed);
+       draw.accept(s);previous=current;
+      }
+     },true);
+    }
+    timer.postDelayed(this,5000);
+   }
+  };
+  timer.post(task);
+ }
+ void directory(boolean owner){
+  api(owner?"venues":"venues?view=directory","GET",null,s->{
+   JSONArray venues=new JSONArray(s);
+   screen(owner?"Owner dashboard":"Listed venues",true);
+   if(owner){
+    button("Upcoming bookings",()->upcoming(true),true);
+    button("＋ New venue",()->edit(new JSONObject()),false);
+    text("MY VENUES   /   "+venues.length(),14,lime);
+   }else{
+    button("My upcoming reservations",()->upcoming(false),true);
+    text("Owner listings · Verify details with the venue before visiting.",15,-1);
+   }
+   if(venues.length()==0)text("No venues yet.",17,-1);
+   for(int i=0;i<venues.length();i++){
+    JSONObject v=venues.getJSONObject(i);
+    TextView card=text(v.getString("name")+"\n"+v.getString("sport")+" · "+v.getString("area")+"\n₹"+v.getInt("price")+" / hour"+(owner?(v.getBoolean("published")?" · Published":" · Draft"):""),17,-1);
+    box(card,0xff203349);
+    button(owner?"Manage slots":"See availability",()->schedule(v,owner,LocalDate.now(ist)),true);
+    if(owner)button("Edit listing",()->edit(v),false);
+   }
+  });
+ }
+ void edit(JSONObject v){
+  screen("Venue details",true);
+  text("Published details and phone number will be public. Only list venues you manage.",15,-1);
+  String[] keys={"name","sport","area","address","hours","price","phone"};
+  String[] labels={"Venue name","Sport","Area","Street address","Opening hours (IST)","Hourly price in ₹","Business phone · 10 digits"};
+  EditText[] inputs=new EditText[keys.length];
+  for(int i=0;i<keys.length;i++){
+   text(labels[i],14,-1);inputs[i]=field(labels[i],i>=5?2:1);inputs[i].setText(v.optString(keys[i]));
+  }
+  for(boolean publish:new boolean[]{true,false}){
+   button(publish?"Save and publish":v.optBoolean("published")?"Unpublish":"Save draft",()->{
+    JSONObject data=json("published",publish);
+    try{
+     if(v.has("id"))data.put("id",v.getString("id"));
+     for(int i=0;i<keys.length;i++){
+      String val=inputs[i].getText().toString().trim();
+      if(val.isEmpty()||val.length()>120||val.contains("<")||val.contains(">")){inputs[i].setError("Enter 1–120 characters without angle brackets");return;}
+      data.put(keys[i],val);
+     }
+     if(!data.getString("phone").matches("[0-9]{10}")){inputs[6].setError("Enter 10 digits");return;}
+     int price=Integer.parseInt(data.getString("price"));
+     if(price<1||price>100000)throw new NumberFormatException();
+     data.put("price",price);
+    }catch(Exception e){inputs[5].setError("Enter ₹1–100000");return;}
+    api("venues","POST",data,r->directory(true));
+   },publish);
+  }
+  button("Cancel",()->directory(true),false);
+ }
+ void change(JSONObject body,Runnable next){
+  api(calendarPath,"POST",body,s->{toast("Updated");next.run();});
+ }
+ void upcoming(boolean owner){
+  screen(owner?"Venue bookings":"My reservations",true);
+  button(owner?"Owner dashboard":"Listed venues",()->directory(owner),false);
+  watch(calendarPath+"&mode="+(owner?"owner":"mine"),s->{
+   JSONArray rows=new JSONArray(s);
+   if(rows.length()==0)text("No upcoming reservations.",16,-1);
+   for(int i=0;i<rows.length();i++){
+    JSONObject row=rows.getJSONObject(i);
+    String day=row.getString("day"),id=row.getString("venue");
+    int hour=row.getInt("hour");
+    String label=row.getString("name")+" · "+day+" · "+hour+":00 IST";
+    box(text(label+"\n₹"+row.getInt("amount")+" · Unpaid"+(owner?" · @"+row.getString("guest"):""),16,-1),0xff243047);
+    if(!owner)button("Cancel reservation",()->confirm("Cancel "+label+"?",()->change(json("venue",id,"day",day,"hour",hour,"action","cancel"),()->upcoming(false))),false);
+   }
+  });
+ }
+ void schedule(JSONObject v,boolean owner,LocalDate day){
+  screen(v.optString("name"),true);
+  button(owner?"Owner dashboard":"Listed venues",()->directory(owner),false);
+  text(v.optString("address")+" · "+v.optString("phone")+"\n"+v.optString("hours")+" · ₹"+v.optInt("price")+" / hour",16,-1);
+  button(day+"   ·   Change date",()->{
+   DatePickerDialog picker=new DatePickerDialog(this,(view,y,m,d)->schedule(v,owner,LocalDate.of(y,m+1,d)),day.getYear(),day.getMonthValue()-1,day.getDayOfMonth());
+   picker.getDatePicker().setMinDate(System.currentTimeMillis());
+   picker.getDatePicker().setMaxDate(System.currentTimeMillis()+365L*86400000);picker.show();
+  },false);
+  String id=v.optString("id");
+  if(owner){
+   text("Choose a one-hour slot to open. Booked times cannot be closed.",15,-1);
+   String[] hours=new String[24];
+   for(int n=0;n<24;n++)hours[n]=n+":00 IST";
+   button("＋ Open an hour",()->new AlertDialog.Builder(this).setTitle("Start time · "+day).setItems(hours,(view,h)->{
+    if(!day.atTime(h,0).isAfter(LocalDateTime.now(ist))){toast("Choose a future hour");return;}
+    confirm("Open "+day+" at "+h+":00 IST for 60 minutes?",()->change(json("venue",id,"day",day.toString(),"hour",h,"action","open"),()->schedule(v,true,day)));
+   }).show(),true);
+  }
+  watch(calendarPath+"&venue="+id+"&day="+day,s->{
+   JSONArray rows=new JSONArray(s);
+   int count=0;
+   for(int i=0;i<rows.length();i++){
+    JSONObject row=rows.getJSONObject(i);
+    int hour=row.getInt("hour");
+    if(!day.atTime(hour,0).isAfter(LocalDateTime.now(ist)))continue;
+    count++;
+    String time=hour+":00 IST";
+    if(row.getBoolean("booked")){
+     box(text(time+"   ·   "+(owner?"Booked by @"+row.optString("guest"):row.optBoolean("mine")?"Reserved by you":"Booked"),16,-1),0xff243047);
+    }else{
+     String label=owner?"Close "+time:"Reserve "+time+" · ₹"+v.optInt("price");
+     button(label,()->confirm(label+" on "+day+"?"+(owner?"":" Your username will be shared with the owner. No online payment."),()->change(json("venue",id,"day",day.toString(),"hour",hour,"price",v.optInt("price"),"action",owner?"close":"book"),()->schedule(v,owner,day))),!owner);
+    }
+   }
+   if(count==0)text("No upcoming slots on this date.",16,-1);
+  });
  }
  void login(boolean create){
-  screen("SlotZo.",false);photo(6);text("Find your court. Play your game.",22,-1);
+  screen(ownerLogin?"SlotZo Owners":"SlotZo.",false);photo(6);text(ownerLogin?"Manage your venues and bookings":"Find your court. Play your game.",22,-1);
   EditText name=field("Username",1),pass=field("Password · 8+ characters",129);
   button(create?"Create account":"Sign in",()->{
    String user=name.getText().toString().trim().toLowerCase(Locale.ROOT);
    if(!user.matches("[a-z0-9_]{3,24}")||pass.length()<8){toast("Use 3–24 letters, numbers or underscores and a password of at least 8 characters.");return;}
    api("session","POST",json("action",create?"signup":"login","username",user,"password",pass.getText().toString()),s->{
-    account=new JSONObject(s).getString("account");savedOnly=false;home("");
+    account=new JSONObject(s).getString("account");savedOnly=false;home("");if(ownerLogin)directory(true);
    });
   },true);
   button(create?"Back to sign in":"Create a new account",()->login(!create),false);
-  button("Venue owner login ↗",()->openPortal("owners"),false);
+  button(ownerLogin?"Player login":"Venue owner login",()->{ownerLogin=!ownerLogin;login(false);},false);
  }
  void home(String search){
   lastSearch=search;
-  screen("SlotZo.",false);text("BENGALURU   /   DEMO VENUES",13,-1);
-  button("My bookings",this::bookings,true);
-  button("Owner-listed venues ↗",()->openPortal("venues"),false);
+  screen("SlotZo.",false);text("BENGALURU",13,-1);
+  button("Owner-listed venues",()->directory(false),true);
+  button("My bookings",()->upcoming(false),false);
+  button("Owner dashboard",()->directory(true),false);
   button("Account",this::settings,false);
+  text("DEMO VENUES",14,lime);
+  button("Demo bookings",this::bookings,false);
   button(savedOnly?"Show all venues":"★   Saved venues",()->{savedOnly=!savedOnly;home("");},false);
   EditText query=field("Sport, area or venue",1);query.setText(search);
   query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
@@ -119,7 +257,7 @@ public class Main extends Activity {
  }
  void settings(){
   screen("My account",true);
-  button("Manage my venues ↗",()->openPortal("owners"),false);
+  button("Manage my venues",()->directory(true),false);
   button("Sign out",()->api("session","POST",json("action","logout"),s->{cookie="";login(false);}),false);
   text("Delete account",20,-1);
   text("Request removal of your sign-in account, sessions and demo bookings. Requests are reviewed manually. Clear app storage separately to remove local preferences.",15,-1);
@@ -176,11 +314,17 @@ public class Main extends Activity {
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  interface Result{void accept(String s)throws Exception;}
  void api(String path,String method,JSONObject body,Result success){
+  api(path,method,body,success,false);
+ }
+ void api(String path,String method,JSONObject body,Result success,boolean quiet){
   if(busy)return;
-  busy=true;
+  busy=!quiet;
   ProgressBar progress=new ProgressBar(this);
   FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(dp(52),dp(52),Gravity.CENTER);
-  addContentView(progress,params);
+  if(!quiet)addContentView(progress,params);
+  final LinearLayout source=page;
+  final Object token=new Object();
+  active=token;
   worker.execute(()->{
    HttpURLConnection c=null;
    try{
@@ -208,11 +352,11 @@ public class Main extends Activity {
     try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
      String line;while((line=reader.readLine())!=null)buffer.append(line);
     }
-    runOnUiThread(()->{if(!isDestroyed())try{success.accept(buffer.toString());}catch(Exception e){toast("Could not load data.");}});
+    runOnUiThread(()->{if(!isDestroyed()&&page==source&&active==token)try{busy=false;success.accept(buffer.toString());}catch(Exception e){toast("Could not load data.");}});
    }catch(Exception e){runOnUiThread(()->toast("Connection failed. Check your network and My bookings."));}
    finally{
     if(c!=null)c.disconnect();
-    runOnUiThread(()->{busy=false;if(progress.getParent() instanceof ViewGroup)((ViewGroup)progress.getParent()).removeView(progress);});
+    runOnUiThread(()->{if(active==token)busy=false;if(progress.getParent() instanceof ViewGroup)((ViewGroup)progress.getParent()).removeView(progress);});
    }
   });
  }
