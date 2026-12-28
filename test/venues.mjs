@@ -1,7 +1,8 @@
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {initVenues,venues} from '../lib/venues.js'
+import {initVenues,venues,readPhoto} from '../lib/venues.js'
+import {readFileSync} from 'node:fs'
 import {calendar,initCalendar} from '../lib/calendar.js'
 import {payment} from '../lib/payments.js'
 const db=new PGlite()
@@ -20,7 +21,20 @@ const live={...data,id,published:true}
 assert.equal((await save(b,live))[0],404)
 assert.equal((await save(a,{...live,price:-1}))[0],400)
 await save(a,live)
-assert.deepEqual(await list(null),[live])
+assert.deepEqual(await list(null),[{...live,photos:[]}])
+const photos=[1,2].map(n=>'data:image/jpeg;base64,'+readFileSync('public/'+n+'.jpg').toString('base64'))
+assert.equal((await save(a,{...live,photos}))[0],200)
+const ids=(await list(null))[0].photos
+assert.equal(ids.length,2)
+assert.ok(await readPhoto(query,null,id,ids[0]))
+assert.equal((await save(a,{...live,photos:[...ids].reverse(),published:false}))[0],200)
+assert.equal(await readPhoto(query,b,id,ids[0]),null)
+assert.ok(await readPhoto(query,a,id,ids[1]))
+assert.deepEqual((await list(a))[0].photos,[...ids].reverse())
+assert.equal((await save(a,{...live,photos:['invalid']}))[0],400)
+assert.equal((await save(a,{...live,photos:Array(7).fill(ids[0])}))[0],400)
+await save(a,{...live,photos:[ids[1]]})
+assert.equal(await readPhoto(query,null,id,ids[0]),null)
 await initCalendar(query)
 const slot={venue:id,day:new Date(Date.now()+86400000*2).toISOString().slice(0,10),hour:11,price:500}
 const call=(account,action,extra={})=>calendar(query,{account,username:'player'},action?'POST':'GET',{...slot,action,...extra})

@@ -1060,6 +1060,19 @@ a.chip{text-decoration:none;display:inline-block}
 .listingGrid .pill{display:inline-block;margin-bottom:12px}
 .ownerForm{max-width:680px;margin:auto}
 .ownerForm input{font-size:16px}
+.previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.previews img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:12px}
+.previews button{display:block;width:100%;padding:9px;font-size:13px}
+.previews [data-remove]{color:#ac2934}
+.gallery{position:relative;overflow:hidden;border-radius:16px;margin-bottom:14px}
+.card>.gallery{border-radius:0;margin:0}
+.card .venueInfo{display:block;text-align:left;width:100%}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slides::-webkit-scrollbar{display:none}
+.slides[onclick]{cursor:pointer}
+.gallery .slides .photo{display:block;flex:none;width:100%;object-fit:cover;scroll-snap-align:start;margin:0}
+.gallery>button{position:absolute;top:50%;transform:translateY(-50%);left:8px;width:38px;height:38px;border-radius:50%;color:white;background:#091528a8;font-size:25px}
+.gallery>button:last-child{left:auto;right:8px}
 label[hidden]{display:none}
 dialog input[type=time]{min-width:0;cursor:pointer}
 #entry{min-height:calc(100dvh - 68px)}

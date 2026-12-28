@@ -34,12 +34,69 @@ async function dashboard(){
  root.querySelector('input').oninput=e=>listingCards(e.target.value)
  listingCards('')
 }
+function photoURL(v,id){
+ return '/api/venues?view=photo&venue='+encodeURIComponent(v.id)+'&photo='+encodeURIComponent(id)
+}
+function venueGallery(v,index,bookable=false){
+ const sources=v.photos?.length?v.photos.map(id=>photoURL(v,id)):['/'+(covers[sportsList.indexOf(v.sport)]||1)+'.jpg']
+ const slides=sources.map((src,n)=>`<img class="photo" loading="lazy" src="${src}" alt="${v.photos?.length?escapeText(v.name)+' photo '+(n+1):'Illustrative sport photo'}">`).join('')
+ const arrows=sources.length>1?'<button aria-label="Previous photo" onclick="slidePhoto(this,-1)">‹</button><button aria-label="Next photo" onclick="slidePhoto(this,1)">›</button>':''
+ return `<div class="gallery"><div class="slides" ${bookable?'onclick="mobileSchedule('+index+')"':''}>${slides}</div>${arrows}</div>`
+}
+function slidePhoto(button,step){
+ const track=button.parentNode.firstChild
+ const count=track.children.length
+ track.scrollTo({left:((Math.round(track.scrollLeft/track.clientWidth)+step+count)%count)*track.clientWidth,behavior:'smooth'})
+}
+async function shrink(file){
+ if(file.size>20000000)throw Error('Choose photos under 20 MB each.')
+ const image=await createImageBitmap(file)
+ const canvas=document.createElement('canvas')
+ const scale=Math.min(1,1400/Math.max(image.width,image.height))
+ canvas.width=Math.max(1,Math.round(image.width*scale))
+ canvas.height=Math.max(1,Math.round(image.height*scale))
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
+ ctx.drawImage(image,0,0,canvas.width,canvas.height)
+ image.close()
+ for(const quality of [.86,.72,.55,.35,.2]){
+  const url=canvas.toDataURL('image/jpeg',quality)
+  if(url.length<=480000)return url
+ }
+ throw Error('Try a smaller photo.')
+}
+function photoEditor(editor,venue){
+ const photos=[...(venue.photos||[])]
+ const picker=editor.querySelector('[type=file]'), previews=editor.querySelector('.previews'),status=editor.querySelector('[role=status]')
+ function draw(){
+  picker.disabled=photos.length>=6
+  previews.innerHTML=photos.map((p,n)=>`<div><img src="${p.startsWith('data:')?p:photoURL(venue,p)}" alt="Venue photo ${n+1}"><button type="button" data-cover="${n}" ${n?'':'disabled'}>${n?'Make cover':'Cover'}</button><button type="button" data-remove="${n}">Remove</button></div>`).join('')
+ }
+ previews.onclick=e=>{
+  const {cover,remove}=e.target.dataset
+  if(cover!==undefined)photos.unshift(...photos.splice(+cover,1))
+  if(remove!==undefined)photos.splice(+remove,1)
+  draw()
+ }
+ picker.onchange=async()=>{
+  const files=[...picker.files];picker.value=''
+  if(files.length+photos.length>6){status.textContent='Choose up to six photos in total.';return}
+  status.textContent='Preparing photos…';picker.disabled=true
+  editor.dataset.processing='yes'
+  try{
+   for(const file of files)photos.push(await shrink(file))
+   status.textContent='Save the listing to apply changes.'
+  }catch{status.textContent='Could not read a photo. Try a JPG, PNG or WebP under 20 MB.'}
+  finally{delete editor.dataset.processing;draw()}
+ }
+ draw()
+ return photos
+}
 function listingCards(term){
  const grid=root.querySelector('.listingGrid')
  grid.innerHTML=listings.map((v,i)=>{
   if(![v.name,v.area,v.sport].join(' ').toLowerCase().includes(term.trim().toLowerCase()))return ''
-  const img=covers[sportsList.indexOf(v.sport)]||1
-  return `<article class="panel"><img class="photo" src="${img}.jpg" alt="Illustrative sport photo">
+  return `<article class="panel">${venueGallery(v,i)}
   <small class="pill">${ownerMode?(v.published?'Published':'Private draft'):escapeText(v.sport)}</small>
   <h3>${escapeText(v.name)}</h3><p>${escapeText(v.sport)} · ${escapeText(v.area)}<br>${escapeText(v.address)}<br>${escapeText(v.hours)}</p>
   <b>₹${v.price} / hour</b><div class="actions">${ownerMode?'<button class="cta" onclick="editVenue('+i+')">Manage listing</button>':'<a class="chip active" href="tel:+91'+v.phone+'">Call +91 '+v.phone+'</a>'}</div></article>`
@@ -53,6 +110,8 @@ function editVenue(index){
  layout(`<form class="panel ownerForm"><h2>${venue.id?'Manage venue':'New listing'}</h2>
  <p>List a Bengaluru venue you manage. Published details, including the business number, are visible to everyone.</p>
  ${field('name','Venue name')}
+ <label>Venue photos · up to 6<input type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+ <div class="previews"></div><p role="status">The cover appears first on Home.</p>
  <label>Sport<select name="sport">${sportsList.map(s=>'<option '+(s===venue.sport?'selected':'')+'>'+s+'</option>').join('')}</select></label>
  ${field('area','Neighbourhood')}${field('address','Street address')}
  ${field('price','Hourly price (₹)','type="number" min="1" max="100000"')}
@@ -64,6 +123,7 @@ function editVenue(index){
  <button type="button" onclick="dashboard()">Cancel</button></div></form>`)
  scrollTo(0,0)
  const editor=root.querySelector('form')
+ const photos=photoEditor(editor,venue)
  const hours=editor.elements.hours
  hours.onclick=()=>chooseHours(hours)
  hours.onkeydown=e=>{
@@ -71,9 +131,11 @@ function editVenue(index){
  }
  editor.onsubmit=async event=>{
   event.preventDefault()
+  if(editor.dataset.processing)return
   if(!hours.value)return hours.click()
   const data=Object.fromEntries(new FormData(editor))
   data.id=venue.id
+  data.photos=photos
   data.price=Number(data.price)
   data.published=event.submitter?.value==='publish'
   if(data.published&&!venue.published&&!confirm('Publish these details and your business phone number publicly?'))return

@@ -1,6 +1,6 @@
 import {session,database} from '../lib/session.js'
 import {sameOrigin} from '../lib/security.js'
-import {initVenues,venues} from '../lib/venues.js'
+import {initVenues,venues,readPhoto} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
 import {payment,paymentMode} from '../lib/payments.js'
 let ready
@@ -12,12 +12,19 @@ export default async function handler(req,res){
     const directory=req.method==='GET'&&req.query.view==='directory'
     const user=directory?null:await session(req)
     const owner=user?.account
-    if(!directory&&!owner)return res.status(401).json({})
+    const photo=req.method==='GET'&&req.query.view==='photo'
+    if(!directory&&!photo&&!owner)return res.status(401).json({})
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:paymentMode()})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
     await ready
+    if(photo){
+      const file=await readPhoto(query,owner||null,req.query.venue,req.query.photo)
+      if(!file)return res.status(404).end()
+      res.setHeader('Content-Type','image/jpeg')
+      return res.status(200).end(file)
+    }
     if(req.query.view==='payment'){
       if(!paymentMode())return res.status(503).json({error:'Razorpay is not configured.'})
       const [code,result]=await sql.begin(tx=>payment((q,args)=>tx.unsafe(q,args),owner,req.body||{}))

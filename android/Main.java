@@ -14,6 +14,21 @@ public class Main extends Activity {
  static final String SITE="https://slotzo.in";
  String APP;
  WebView web;
+ ValueCallback<android.net.Uri[]> chooser;
+ protected void onActivityResult(int request,int result,android.content.Intent data){
+  super.onActivityResult(request,result,data);
+  if(request!=71||chooser==null)return;
+  java.util.ArrayList<android.net.Uri> files=new java.util.ArrayList<>();
+  if(result==RESULT_OK&&data!=null){
+   android.content.ClipData clip=data.getClipData();
+   if(clip!=null){
+    for(int i=0;i<clip.getItemCount();i++)files.add(clip.getItemAt(i).getUri());
+   }else files.add(data.getData());
+  }
+  files.removeIf(uri->uri==null||!"content".equals(uri.getScheme()));
+  chooser.onReceiveValue(files.isEmpty()?null:files.toArray(new android.net.Uri[0]));
+  chooser=null;
+ }
  boolean foreground,ownerLogin,busy;
  void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle state){
@@ -30,13 +45,25 @@ public class Main extends Activity {
   shell.addView(web,-1,-1);setContentView(shell);
   WebSettings settings=web.getSettings();
   settings.setAllowFileAccess(false);
-  settings.setAllowContentAccess(false);
+  settings.setAllowContentAccess(true);
   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setJavaScriptEnabled(true);
   settings.setDomStorageEnabled(true);
-  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/1.8");
+  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.0");
   settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-  web.setWebChromeClient(new WebChromeClient());
+  web.setWebChromeClient(new WebChromeClient(){
+   public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> result,FileChooserParams params){
+    if(view.getUrl()==null||!view.getUrl().startsWith(SITE+"/")||chooser!=null)return false;
+    android.content.Intent pick=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+    pick.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+    pick.setType("image/*");
+    pick.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE,true);
+    chooser=result;
+    try{startActivityForResult(pick,71);}
+    catch(android.content.ActivityNotFoundException e){chooser=null;result.onReceiveValue(null);toast("No image picker available.");}
+    return true;
+   }
+  });
   web.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
     if(!request.isForMainFrame())return true;
