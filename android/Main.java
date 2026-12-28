@@ -29,54 +29,104 @@ public class Main extends Activity {
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  public void onCreate(Bundle b){
   super.onCreate(b);
-  getWindow().setStatusBarColor(ink);
-  getWindow().setNavigationBarColor(ink);
+  getWindow().setStatusBarColor(-1);
+  getWindow().setNavigationBarColor(paper);
+  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   login(false);
  }
  protected void onDestroy(){timer.removeCallbacksAndMessages(null);worker.shutdownNow();super.onDestroy();}
  public void onBackPressed(){if(busy)return;if(sub)home(lastSearch);else super.onBackPressed();}
+ final int paper=0xfff6f8ff,muted=0xff58667a;
+ GradientDrawable surface(int color,int radius){
+  GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));
+  if(color==-1)bg.setStroke(dp(1),0xffe2e8f0);
+  return bg;
+ }
+ TextView label(String s,int size,int color,boolean bold){
+  TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+  t.setTypeface(android.graphics.Typeface.create("sans-serif",bold?android.graphics.Typeface.BOLD:0));
+  t.setLetterSpacing(size>20?-.04f:0);return t;
+ }
  void screen(String title,boolean secondary){
   sub=secondary;
-  ScrollView scroll=new ScrollView(this);
-  scroll.setBackgroundColor(ink);
-  scroll.setOnApplyWindowInsetsListener((v,i)->{
-   if(android.os.Build.VERSION.SDK_INT>=35)v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+  boolean signed=!cookie.isEmpty();
+  LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);shell.setBackgroundColor(paper);
+  shell.setOnApplyWindowInsetsListener((v,i)->{
+   if(android.os.Build.VERSION.SDK_INT>=35)v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),Math.max(i.getSystemWindowInsetBottom(),i.getStableInsetBottom()));
    return i;
   });
+  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+  top.setPadding(dp(18),0,dp(18),0);top.setBackgroundColor(-1);
+  ImageView icon=new ImageView(this);icon.setImageResource(R.drawable.icon);
+  top.addView(icon,dp(34),dp(34));
+  TextView brand=label("  SlotZo.",24,ink,true);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+  if(signed)brand.setOnClickListener(v->{if(!busy)home("");});
+  TextView city=label(!signed&&ownerLogin?"Venue owner":"Bengaluru",13,ink,true);
+  city.setBackground(surface(0xffe7fac9,18));city.setPadding(dp(12),dp(7),dp(12),dp(7));top.addView(city);
+  shell.addView(top,-1,dp(62));
+  ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
   page=new LinearLayout(this);page.setOrientation(1);
-  page.setPadding(dp(18),dp(26),dp(18),dp(32));
-  scroll.addView(page);setContentView(scroll);
-  if(sub)button("‹   Back to venues",()->home(lastSearch),false);
-  text(title,30,lime);
+  page.setPadding(dp(16),dp(16),dp(16),dp(32));
+  scroll.addView(page);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  if(signed){
+   LinearLayout nav=new LinearLayout(this);nav.setPadding(dp(5),dp(5),dp(5),dp(5));
+   nav.setElevation(dp(7));nav.setBackground(surface(-1,28));
+   String[] captions={"Home","Venues","Bookings","Owner","Profile"};
+   int[] icons={R.drawable.home,R.drawable.court,R.drawable.calendar,R.drawable.store,R.drawable.user};
+   Runnable[] actions={()->home(""),()->directory(false),()->upcoming(false),()->directory(true),this::settings};
+   int selected=title.equals("My account")?4:title.startsWith("Owner")||title.equals("Venue details")||title.equals("Venue bookings")?3:title.contains("reservations")||title.contains("bookings")?2:secondary?1:0;
+   for(int i=0;i<5;i++){
+    TextView item=label(captions[i],11,ink,true);item.setGravity(Gravity.CENTER);
+    item.setCompoundDrawablesWithIntrinsicBounds(0,icons[i],0,0);item.setCompoundDrawablePadding(dp(3));
+    if(i==selected)item.setBackground(surface(lime,22));
+    Runnable action=actions[i];item.setOnClickListener(v->{if(!busy)action.run();});
+    nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));
+   }
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(66));p.setMargins(dp(10),dp(3),dp(10),dp(10));shell.addView(nav,p);
+  }
+  setContentView(shell);
+  if(secondary)text(title,28,ink);
+ }
+ void hero(String first,String second,int image){
+  FrameLayout frame=new FrameLayout(this);frame.setBackground(surface(ink,24));frame.setClipToOutline(true);
+  frame.addView(picture(image),-1,-1);
+  LinearLayout overlay=new LinearLayout(this);overlay.setOrientation(1);overlay.setGravity(Gravity.CENTER_VERTICAL);
+  overlay.setPadding(dp(20),0,dp(12),0);
+  overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf507141c,0x9907141c,0x1807141c}));
+  overlay.addView(label(first,30,-1,true));overlay.addView(label(second,30,lime,true));
+  frame.addView(overlay,-1,-1);add(frame,dp(162));
  }
  void add(View v,int height){
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,height);
   p.bottomMargin=dp(10);page.addView(v,p);
  }
  TextView text(String s,int size,int color){
-  TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
-  if(size>=19)t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+  TextView t=label(s,size,color==ink||size>=18?ink:muted,size>=19);
   add(t,-2);return t;
  }
  void box(TextView v,int color){
-  GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(17));v.setBackground(bg);
+  v.setBackground(surface(color==lime?lime:-1,17));
+  v.setTextColor(ink);
   v.setPadding(dp(16),dp(14),dp(16),dp(14));
  }
  void button(String label,Runnable action,boolean primary){
-  Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(16);
+  Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setTextSize(15);b.setStateListAnimator(null);
   b.setTextColor(primary?ink:-1);box(b,primary?lime:0xff243047);
   b.setOnClickListener(v->{if(!busy)action.run();});add(b,-2);
  }
  EditText field(String hint,int type){
   EditText f=new EditText(this);f.setHint(hint);f.setTextColor(ink);f.setHintTextColor(0xff596574);f.setSingleLine();f.setInputType(type);box(f,-1);add(f,-2);return f;
  }
- void photo(int n){
-  if(n==0)return;
+ ImageView picture(int n){
   ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);
   android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
   options.inSampleSize=2;
   img.setImageBitmap(android.graphics.BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("photo"+n,"drawable",getPackageName()),options));
-  GradientDrawable bg=new GradientDrawable();bg.setColor(ink);bg.setCornerRadius(dp(20));img.setBackground(bg);img.setClipToOutline(true);
+  return img;
+ }
+ void photo(int n){
+  if(n==0)return;
+  ImageView img=picture(n);img.setBackground(surface(ink,20));img.setClipToOutline(true);
   add(img,dp(145));
  }
  boolean ownerLogin,foreground;
@@ -347,9 +397,11 @@ public class Main extends Activity {
  }
  void login(boolean create){
   verifier=null;
-  screen(ownerLogin?"SlotZo Owners":"SlotZo.",false);photo(6);text(ownerLogin?"Manage your venues and bookings":"Find your court. Play your game.",22,-1);
+  screen("",false);
+  hero(ownerLogin?"Your venue.":"Find your court.",ownerLogin?"Your business.":"Play your game.",6);
+  text(create?"Create account":ownerLogin?"Venue owner login":"Welcome back",26,ink);
   button("Continue with Google",this::googleLogin,false);
-  text("or use your username",14,0xffc0ccda);
+  text("or use your username",14,muted).setGravity(Gravity.CENTER);
   EditText name=field("Username",1),pass=field("Password · 8+ characters",129);
   button(create?"Create account":"Sign in",()->{
    String user=name.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -361,27 +413,90 @@ public class Main extends Activity {
  }
  void home(String search){
   lastSearch=search;
-  screen("SlotZo.",false);text("BENGALURU",13,-1);
-  button("Owner-listed venues",()->directory(false),true);
-  button("My bookings",()->upcoming(false),false);
-  button("Owner dashboard",()->directory(true),false);
-  button("Account",this::settings,false);
-  text("DEMO VENUES",14,lime);
-  button("Demo bookings",this::bookings,false);
-  button(savedOnly?"Show all venues":"★   Saved venues",()->{savedOnly=!savedOnly;home("");},false);
-  EditText query=field("Sport, area or venue",1);query.setText(search);
+  screen("SlotZo.",false);
+  EditText query=field("Search sports, venues or areas",1);query.setText(search);
+  query.setBackground(surface(-1,28));
+  query.setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_search,0,0,0);
+  query.setCompoundDrawablePadding(dp(8));
+  query.getCompoundDrawables()[0].mutate().setTint(muted);
   query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
   query.setOnEditorActionListener((v,action,event)->{home(v.getText().toString().trim());return true;});
-  button("Search",()->home(query.getText().toString().trim()),false);
-  if(!search.isEmpty())button("Clear search",()->home(""),false);
-  boolean found=false;
+  if(!savedOnly){
+   hero("Find your court.","Play your game.",6);
+   button("Explore owner-listed venues   →",()->directory(false),true);
+  }
+  if(savedOnly||!search.isEmpty())button("Clear filters",()->{savedOnly=false;home("");},false);
+  text("Games by sport",21,ink);
+  HorizontalScrollView rail=new HorizontalScrollView(this);rail.setHorizontalScrollBarEnabled(false);
+  LinearLayout row=new LinearLayout(this);rail.addView(row);
+  int[] icons={R.drawable.badminton,R.drawable.soccer_ball,R.drawable.cricket_game,R.drawable.tennis,R.drawable.basketball,R.drawable.goggles,R.drawable.volleyball,R.drawable.ping_pong};
+  for(int i=0;i<icons.length;i++){
+   String sport=sports[i];
+   LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER);tile.setOrientation(1);
+   tile.setBackground(surface(search.equals(sport)?0xffe5fac3:-1,18));
+   ImageView image=new ImageView(this);image.setImageResource(icons[i]);tile.addView(image,dp(43),dp(43));
+   tile.addView(label(sport,12,ink,true));
+   tile.setOnClickListener(v->{if(!busy)home(search.equals(sport)?"":sport);});
+   LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(dp(94),dp(85));layout.rightMargin=dp(9);row.addView(tile,layout);
+  }
+  add(rail,-2);
+  LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+  heading.addView(label(savedOnly?"Saved venues":"Demo venues",21,ink,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView saved=label(savedOnly?"Show all":"♡  Saved",15,0xff275ca5,true);
+  saved.setGravity(Gravity.CENTER);saved.setOnClickListener(v->{if(!busy){savedOnly=!savedOnly;home("");}});
+  heading.addView(saved,dp(90),dp(44));add(heading,-2);
+  List<View> cards=new ArrayList<>();
+  List<String> keywords=new ArrayList<>();
   for(int i=0;i<names.length;i++){
    final int id=i;
-   if(savedOnly&&!favorites().getBoolean(""+i,false))continue;
-   if(!(names[i]+" "+sports[i]+" "+areas[i]).toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT)))continue;
-   found=true;photo(photos[i]);button(names[i]+"\n"+areas[i]+" · "+sports[i]+" · ₹"+cost[i]+" →",()->slots(id,LocalDate.now(ist)),false);
+   boolean liked=favorites().getBoolean(""+i,false);
+   if(savedOnly&&!liked)continue;
+   keywords.add((names[i]+" "+sports[i]+" "+areas[i]).toLowerCase(Locale.ROOT));
+   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setBackground(surface(-1,21));card.setClipToOutline(true);card.setElevation(dp(2));
+   FrameLayout cover=new FrameLayout(this);cover.setBackgroundColor(ink);
+   if(photos[i]!=0)cover.addView(picture(photos[i]),-1,-1);
+   else{
+    TextView tag=label("PAINTBALL",14,lime,true);tag.setGravity(Gravity.CENTER_VERTICAL);tag.setPadding(dp(16),0,0,0);cover.addView(tag);
+   }
+   TextView heart=label(liked?"♥":"♡",23,liked?lime:-1,true);heart.setGravity(Gravity.CENTER);
+   heart.setContentDescription(liked?"Remove from saved":"Save venue");heart.setBackground(surface(0xaa101829,24));
+   FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.END);hp.setMargins(0,dp(10),dp(10),0);cover.addView(heart,hp);
+   heart.setOnClickListener(v->{
+    boolean next=!favorites().getBoolean(""+id,false);
+    favorites().edit().putBoolean(""+id,next).apply();
+    heart.setText(next?"♥":"♡");heart.setTextColor(next?lime:-1);heart.setContentDescription(next?"Remove from saved":"Save venue");
+    if(savedOnly)home(search);
+   });
+   card.addView(cover,-1,dp(photos[i]==0?64:155));
+   LinearLayout info=new LinearLayout(this);info.setOrientation(1);info.setPadding(dp(16),dp(14),dp(16),dp(16));
+   info.addView(label(names[i],19,ink,true));info.addView(label(areas[i]+"   ·   "+sports[i],14,muted,false));
+   LinearLayout footer=new LinearLayout(this);footer.setPadding(0,dp(12),0,0);footer.setGravity(Gravity.CENTER_VERTICAL);
+   footer.addView(label("₹"+cost[i]+" / hr",15,ink,true),new LinearLayout.LayoutParams(0,-2,1));
+   TextView view=label("View slots  →",13,ink,true);view.setBackground(surface(0xffe5fac3,18));view.setPadding(dp(14),dp(8),dp(14),dp(8));
+   footer.addView(view);info.addView(footer);card.addView(info);
+   card.setOnClickListener(v->{if(!busy)slots(id,LocalDate.now(ist));});add(card,-2);
+   cards.add(card);
   }
-  if(!found)text(savedOnly?"No matches. Open a venue and tap Save venue to keep it here on this phone.":"No matches. Try another area or sport.",16,-1);
+  TextView empty=text(savedOnly?"No matches. Tap a heart to save a venue.":"Try another area or sport.",16,muted);
+  android.text.TextWatcher filter=new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){}
+   public void afterTextChanged(android.text.Editable s){
+    lastSearch=s.toString().trim();
+    boolean any=false;
+    for(int k=0;k<cards.size();k++){
+     boolean match=keywords.get(k).contains(lastSearch.toLowerCase(Locale.ROOT));
+     cards.get(k).setVisibility(match?View.VISIBLE:View.GONE);any|=match;
+    }
+    empty.setVisibility(any?View.GONE:View.VISIBLE);
+    if(!savedOnly){
+     ViewGroup parent=(ViewGroup)query.getParent();
+     parent.getChildAt(1).setVisibility(lastSearch.isEmpty()?View.VISIBLE:View.GONE);
+    }
+   }
+  };
+  query.addTextChangedListener(filter);filter.afterTextChanged(query.getText());
+  button("Demo bookings",this::bookings,false);
  }
  void settings(){
   screen("My account",true);

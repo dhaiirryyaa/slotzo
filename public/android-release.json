@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "minimumVersionCode": 1,
-  "notes": "SlotZo now checks for updates automatically. You can also check from Account."
+  "notes": "Explore the new light layout, photo cards, sport filters and bottom navigation."
 }

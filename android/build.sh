@@ -6,6 +6,10 @@ tools=$ANDROID_HOME/build-tools/35.0.0
 jar=$ANDROID_HOME/platforms/android-36/android.jar
 mkdir -p "$build/res/drawable-nodpi" "$build/classes"
 cp ../public/icon-192.png "$build/res/drawable-nodpi/icon.png"
+cp -R drawable "$build/res/"
+cp ../public/icons/*.png "$build/res/drawable-nodpi/"
+mkdir -p "$build/res/raw"
+cp ../public/icons/LICENSE.txt "$build/res/raw/sport_icons_license.txt"
 for n in {1..9}; do cp "../public/$n.jpg" "$build/res/drawable-nodpi/photo$n.jpg"; done
 "$tools/aapt2" compile --dir "$build/res" -o "$build/res.zip"
 "$tools/aapt2" link -I "$jar" --manifest AndroidManifest.xml --java "$build" -o "$build/base.apk" "$build/res.zip"
