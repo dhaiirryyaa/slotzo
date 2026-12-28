@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="court.svg" />
+    <title>SlotZo | Venue owners</title>
+    <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
+    <meta name="theme-color" content="#c1fc43" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="locked" data-owner="true">
+    <div class="appTop">
+      <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
+    </div>
+    <div id="entry">
+      <div class="pitch"><div>Your venue.<br><span>Your business.</span></div></div>
+      <div class="access">
+        <form id="login">
+          <h1 id="welcome">Venue owner login</h1>
+          <p id="introLogin">Use your SlotZo account or create one to list your venue.</p>
+          <label>Username<input required name="username" autocomplete="username" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3–24 letters, numbers or underscores" placeholder="Your username" autocapitalize="none"></label>
+          <label>Password<span class="passwordBox"><input required name="password" autocomplete="current-password" type="password" minlength="8" maxlength="100" placeholder="At least 8 characters"><button type="button" id="reveal">Show</button></span></label>
+          <div role="alert" id="notice"></div>
+          <button class="enter" disabled>Sign in</button>
+          <p class="switch"><span>New venue owner?</span> <button type="button" id="switchMode">Create account</button></p>
+        <p class="switch"><a href="/">Player login</a></p></form>
+      </div>
+    </div>
+    <main class="wrap"></main>
+    <script src="/login.js"></script>
+  </body>
+</html>

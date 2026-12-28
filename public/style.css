@@ -1051,6 +1051,15 @@ dialog .photo {
 .wordmark{font-size:26px;font-weight:850;letter-spacing:-1.4px}
 .wordmark img{margin-right:8px}
 .wordmark span{color:#70d900}
+a:not(.active){color:inherit}
+a.chip{text-decoration:none;display:inline-block}
+.locked>.wrap{display:none}
+.listingGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px}
+.listingGrid .panel{margin:0;overflow-wrap:anywhere}
+.listingGrid .photo{border-radius:14px;margin-bottom:16px}
+.listingGrid .pill{display:inline-block;margin-bottom:12px}
+.ownerForm{max-width:680px;margin:auto}
+.ownerForm input{font-size:16px}
 #entry{min-height:calc(100dvh - 68px)}
 #login h1{margin-top:0}
 #locationBtn{border:0;margin:0 auto 0 0;padding:0}

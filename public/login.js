@@ -14,25 +14,26 @@ function enterSite(player){
  window.player=player
  form.reset()
  const script=document.createElement('script')
- script.src='/app.js'
+ script.src=document.body.dataset.owner?'/venues.js':'/app.js'
  script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked')}
  script.onerror=()=>noticeBox.textContent='Could not load the site. Refresh to retry.'
  document.body.append(script)
 }
 async function signOut(button){
  button.disabled=true
- try{await authRequest({action:'logout'});location.replace('/')}
+ try{await authRequest({action:'logout'});location.replace(document.body.dataset.owner?'/owners.html':'/')}
  catch{button.disabled=false;button.textContent='Retry sign out'}
 }
 form.querySelector('#reveal').onclick=e=>{
  secret.type=secret.type==='text'?'password':'text'
  e.target.textContent=secret.type==='text'?'Hide':'Show'
 }
+const initialTitle=form.querySelector('h1').textContent, initialIntro=form.querySelector('#introLogin').textContent
 form.querySelector('#switchMode').onclick=e=>{
  signupMode=!signupMode
  noticeBox.textContent=''
- form.querySelector('h1').textContent=signupMode?'Create account':'Welcome back'
- form.querySelector('#introLogin').textContent=signupMode?'Choose a username with 3–24 letters, numbers or underscores. Save your password for future visits.':'Sign in to explore venues and manage bookings.'
+ form.querySelector('h1').textContent=signupMode?'Create account':initialTitle
+ form.querySelector('#introLogin').textContent=signupMode?'Choose a username with 3–24 letters, numbers or underscores. Save your password for future visits.':initialIntro
  secret.autocomplete=signupMode?'new-password':'current-password'
  secret.value=''
  submit.textContent=signupMode?'Create account':'Sign in'

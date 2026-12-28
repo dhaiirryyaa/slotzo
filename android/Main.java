@@ -79,6 +79,10 @@ public class Main extends Activity {
   GradientDrawable bg=new GradientDrawable();bg.setColor(ink);bg.setCornerRadius(dp(20));img.setBackground(bg);img.setClipToOutline(true);
   add(img,dp(145));
  }
+ void openPortal(String page){
+  try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://slotzo.in/"+page+".html")));}
+  catch(android.content.ActivityNotFoundException e){toast("Open slotzo.in/"+page+".html in a browser.");}
+ }
  void login(boolean create){
   screen("SlotZo.",false);photo(6);text("Find your court. Play your game.",22,-1);
   EditText name=field("Username",1),pass=field("Password · 8+ characters",129);
@@ -90,11 +94,13 @@ public class Main extends Activity {
    });
   },true);
   button(create?"Back to sign in":"Create a new account",()->login(!create),false);
+  button("Venue owner login ↗",()->openPortal("owners"),false);
  }
  void home(String search){
   lastSearch=search;
   screen("SlotZo.",false);text("BENGALURU   /   DEMO VENUES",13,-1);
   button("My bookings",this::bookings,true);
+  button("Owner-listed venues ↗",()->openPortal("venues"),false);
   button("Account",this::settings,false);
   button(savedOnly?"Show all venues":"★   Saved venues",()->{savedOnly=!savedOnly;home("");},false);
   EditText query=field("Sport, area or venue",1);query.setText(search);
@@ -113,6 +119,7 @@ public class Main extends Activity {
  }
  void settings(){
   screen("My account",true);
+  button("Manage my venues ↗",()->openPortal("owners"),false);
   button("Sign out",()->api("session","POST",json("action","logout"),s->{cookie="";login(false);}),false);
   text("Delete account",20,-1);
   text("Request removal of your sign-in account, sessions and demo bookings. Requests are reviewed manually. Clear app storage separately to remove local preferences.",15,-1);
