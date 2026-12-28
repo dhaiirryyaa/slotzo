@@ -1,13 +1,14 @@
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
 import {OAuth2Client} from 'google-auth-library'
 import {init} from '../lib/bookings.js'
+import {sameOrigin,clientIp} from '../lib/security.js'
 const googleClient=new OAuth2Client()
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  const fail=(code,error)=>res.status(code).json({error})
  try{
   if(req.method==='GET')return res.json(await session(req)||{googleClientId:process.env.GOOGLE_CLIENT_ID})
-  if(req.method!=='POST'||req.headers['x-slotzo']!=='1')return fail(403,'Invalid request.')
+  if(req.method!=='POST'||req.headers['x-slotzo']!=='1'||!sameOrigin(req))return fail(403,'Invalid request origin.')
   const sql=await database()
   const {action,password,credential}=req.body||{}
   let username=req.body?.username,account
@@ -17,7 +18,7 @@ export default async function handler(req,res){
     return res.json({})
   }
   if(action!=='google' && (!['signup','login'].includes(action)||typeof username!=='string'||!/^[a-z0-9_]{3,24}$/.test(username)||typeof password!=='string'||password.length<8||password.length>100))return fail(400,'Check your username and password.')
-  const ip=digest(String(req.headers['x-real-ip']||req.socket.remoteAddress))
+  const ip=digest(clientIp(req))
   const [rate]=await sql`insert into slotzo_private.attempts as a values(${ip},1,now()+interval '10 minutes') on conflict(ip) do update set hits=case when a.until_at<now() then 1 else a.hits+1 end,until_at=case when a.until_at<now() then now()+interval '10 minutes' else a.until_at end returning hits`
   if(rate.hits>20)return fail(429,'Too many attempts. Try again in 10 minutes.')
   const signup=action==='signup'

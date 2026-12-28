@@ -255,7 +255,7 @@ async function details(id, d = day(1), time = "") {
   cloud=busy!==null
   const v = venues[id];
   popup(
-    `<h2>${v.name}</h2>${pic(v.img)}<h3>${v.s} · ${v.area}</h3><p>Sample venue · Changing rooms and drinking water. Bring your own gear. One-hour slots, Bengaluru time.</p>${dateField(d)}<div class="actions">${times.map((t) => (free(id, d, t) && !busy?.includes(t) ? btn(t, `review(${id},'${d}','${t}')`, time === t ? "chip active" : "chip") : `<button class="chip" disabled>${t}</button>`)).join("")}</div><p>Choose a demo slot · ${price(v)}</p>`,
+    `<h2>${v.name}</h2>${pic(v.img)}<h3>${v.s} · ${v.area}</h3><p>Sample venue · Changing rooms and drinking water. Bring your own gear. One-hour slots, Bengaluru time.</p><div class="actions date-pills">${[0,1,2].map((n)=>btn(n===0?'Today':n===1?'Tomorrow':new Date(day(2)).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}),`details(${id},'${day(n)}')`,d===day(n)?'chip active':'chip')).join('')}</div>${dateField(d)}<div class="actions">${times.map((t) => (free(id, d, t) && !busy?.includes(t) ? btn(t, `review(${id},'${d}','${t}')`, time === t ? "chip active" : "chip") : `<button class="chip" disabled>${t}</button>`)).join("")}</div><p>Choose a demo slot · ${price(v)} · Instant confirmation</p>`,
   );
   dlg.querySelector("input").onchange = (e) => {
     if (e.target.validity.valid) details(id, e.target.value);
