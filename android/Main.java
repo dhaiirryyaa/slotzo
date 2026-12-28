@@ -132,6 +132,33 @@ public class Main extends Activity {
    }
   });
  }
+ void pickHours(EditText field){
+  String[] days={"Mon–Sun","Mon–Fri","Sat–Sun","Mon","Tue","Wed","Thu","Fri","Sat","Sun","Specific date"};
+  new AlertDialog.Builder(this).setTitle("Opening days · IST").setItems(days,(dialog,index)->{
+   if(index<days.length-1){pickTimes(field,days[index]);return;}
+   LocalDate today=LocalDate.now(ist);
+   new DatePickerDialog(this,(picker,y,m,d)->pickTimes(field,LocalDate.of(y,m+1,d).toString()),
+     today.getYear(),today.getMonthValue()-1,today.getDayOfMonth()).show();
+  }).show();
+ }
+ void pickTimes(EditText field,String period){
+  String[] parts=field.getText().toString().split(" · ");
+  LocalTime[] times={LocalTime.of(7,0),LocalTime.of(22,0)};
+  if(parts.length==2&&parts[1].matches("[0-2][0-9]:[0-5][0-9] – [0-2][0-9]:[0-5][0-9]")){
+   try{times[0]=LocalTime.parse(parts[1].substring(0,5));times[1]=LocalTime.parse(parts[1].substring(8));}
+   catch(java.time.format.DateTimeParseException ignored){}
+  }
+  TimePickerDialog open=new TimePickerDialog(this,(v,h,m)->{
+   LocalTime start=LocalTime.of(h,m);
+   TimePickerDialog close=new TimePickerDialog(this,(view,ch,cm)->{
+    LocalTime end=LocalTime.of(ch,cm);
+    if(!end.isAfter(start)){toast("Closing must be after opening");pickTimes(field,period);return;}
+    field.setText(period+" · "+start+" – "+end);field.setError(null);
+   },times[1].getHour(),times[1].getMinute(),true);
+   close.setTitle("Closing time · IST");close.show();
+  },times[0].getHour(),times[0].getMinute(),true);
+  open.setTitle("Opening time · IST");open.show();
+ }
  void edit(JSONObject v){
   screen("Venue details",true);
   text("Published details and phone number will be public. Only list venues you manage.",15,-1);
@@ -140,6 +167,11 @@ public class Main extends Activity {
   EditText[] inputs=new EditText[keys.length];
   for(int i=0;i<keys.length;i++){
    text(labels[i],14,-1);inputs[i]=field(labels[i],i>=5?2:1);inputs[i].setText(v.optString(keys[i]));
+   if(keys[i].equals("hours")){
+    EditText hours=inputs[i];
+    hours.setHint("Choose days or date and times");
+    hours.setFocusable(false);hours.setOnClickListener(view->pickHours(hours));
+   }
   }
   for(boolean publish:new boolean[]{true,false}){
    button(publish?"Save and publish":v.optBoolean("published")?"Unpublish":"Save draft",()->{

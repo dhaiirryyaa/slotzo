@@ -54,7 +54,7 @@ function editVenue(index){
  <label>Sport<select name="sport">${sportsList.map(s=>'<option '+(s===venue.sport?'selected':'')+'>'+s+'</option>').join('')}</select></label>
  ${field('area','Neighbourhood')}${field('address','Street address')}
  ${field('price','Hourly price (₹)','type="number" min="1" max="100000"')}
- ${field('hours','Opening hours (IST)','placeholder="Mon–Sun, 7 am – 10 pm"')}
+ ${field('hours','Opening hours (IST)','readonly aria-haspopup="dialog" placeholder="Choose days or date and times" style="cursor:pointer"')}
  ${field('phone','Public business number (+91)','type="tel" pattern="[0-9]{10}" placeholder="10 digits"')}
  <p role="alert"></p><div class="actions">
  <button class="cta" value="publish">${venue.published?'Update listing':'Publish'}</button>
@@ -62,8 +62,14 @@ function editVenue(index){
  <button type="button" onclick="dashboard()">Cancel</button></div></form>`)
  scrollTo(0,0)
  const editor=root.querySelector('form')
+ const hours=editor.elements.hours
+ hours.onclick=()=>chooseHours(hours)
+ hours.onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();hours.click()}
+ }
  editor.onsubmit=async event=>{
   event.preventDefault()
+  if(!hours.value)return hours.click()
   const data=Object.fromEntries(new FormData(editor))
   data.id=venue.id
   data.price=Number(data.price)
@@ -75,5 +81,45 @@ function editVenue(index){
    editor.querySelectorAll('button').forEach(b=>b.disabled=false)
   }
  }
+}
+function chooseHours(field){
+ const dialog=document.createElement('dialog')
+ const [period,range]=field.value.split(' · ')
+ const [start,end]=(range||'').split(' – ')
+ const dates=['Mon–Sun','Mon–Fri','Sat–Sun','Mon','Tue','Wed','Thu','Fri','Sat','Sun','Specific date']
+ const dated=/^\d{4}-\d{2}-\d{2}$/.test(period)
+ dialog.innerHTML=`<form><h2>Opening hours</h2>
+ <p>Bengaluru time (IST) · Listing only</p>
+ <label>Days<select name="period">${dates.map(d=>'<option>'+d+'</option>').join('')}</select></label>
+ <label hidden>Date<input name="date" type="date"></label>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ <label>Opens<input type="time" name="opens" required></label>
+ <label>Closes<input type="time" name="closes" required></label></div>
+ <p role="alert"></p><div class="actions"><button type="button" class="chip">Cancel</button><button class="cta">Apply hours</button></div></form>`
+ document.body.append(dialog)
+ const form=dialog.querySelector('form')
+ const f=form.elements
+ f.period.value=dated?'Specific date':dates.includes(period)?period:dates[0]
+ f.date.value=dated?period:new Date(Date.now()+19800000).toISOString().slice(0,10)
+ f.period.onchange=()=>{
+  f.date.required=f.period.value==='Specific date'
+  f.date.parentElement.hidden=!f.date.required
+ }
+ f.period.onchange()
+ f.opens.value=start||'07:00'
+ f.closes.value=end||'22:00'
+ for(const input of form.querySelectorAll('input'))input.onclick=()=>{try{input.showPicker?.()}catch{}}
+ form.querySelector('button').onclick=()=>dialog.close()
+ dialog.onclose=()=>dialog.remove()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(f.opens.value>=f.closes.value){
+   form.querySelector('[role=alert]').textContent='Select a closing time after opening.'
+   return
+  }
+  field.value=(f.date.required?f.date.value:f.period.value)+' · '+f.opens.value+' – '+f.closes.value
+  dialog.close()
+ }
+ dialog.showModal()
 }
 dashboard()
