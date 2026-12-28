@@ -22,6 +22,10 @@ public class Main extends Activity {
  LinearLayout page;
  boolean sub,busy;
  volatile String cookie="";
+ final String[] areas={"Koramangala","HSR Layout","Whitefield","Koramangala","Indiranagar","HSR Layout","Whitefield","Koramangala","Indiranagar","Whitefield","RR Nagar","Sarjapur","Indiranagar","Whitefield"};
+ String lastSearch="",account="";
+ boolean savedOnly;
+ android.content.SharedPreferences favorites(){return getSharedPreferences("favorites-"+account,MODE_PRIVATE);}
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  public void onCreate(Bundle b){
   super.onCreate(b);
@@ -30,7 +34,7 @@ public class Main extends Activity {
   login(false);
  }
  protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
- public void onBackPressed(){if(busy)return;if(sub)home("");else super.onBackPressed();}
+ public void onBackPressed(){if(busy)return;if(sub)home(lastSearch);else super.onBackPressed();}
  void screen(String title,boolean secondary){
   sub=secondary;
   ScrollView scroll=new ScrollView(this);
@@ -42,7 +46,7 @@ public class Main extends Activity {
   page=new LinearLayout(this);page.setOrientation(1);
   page.setPadding(dp(18),dp(26),dp(18),dp(32));
   scroll.addView(page);setContentView(scroll);
-  if(sub)button("‹   All venues",()->home(""),false);
+  if(sub)button("‹   Back to venues",()->home(lastSearch),false);
   text(title,30,lime);
  }
  void add(View v,int height){
@@ -81,29 +85,50 @@ public class Main extends Activity {
   button(create?"Create account":"Sign in",()->{
    String user=name.getText().toString().trim().toLowerCase(Locale.ROOT);
    if(!user.matches("[a-z0-9_]{3,24}")||pass.length()<8){toast("Use 3–24 letters, numbers or underscores and a password of at least 8 characters.");return;}
-   api("session","POST",json("action",create?"signup":"login","username",user,"password",pass.getText().toString()),s->home(""));
+   api("session","POST",json("action",create?"signup":"login","username",user,"password",pass.getText().toString()),s->{
+    account=new JSONObject(s).getString("account");savedOnly=false;home("");
+   });
   },true);
   button(create?"Back to sign in":"Create a new account",()->login(!create),false);
  }
  void home(String search){
+  lastSearch=search;
   screen("SlotZo.",false);text("BENGALURU   /   DEMO VENUES",13,-1);
   button("My bookings",this::bookings,true);
-  EditText query=field("Search by sport or venue",1);query.setText(search);
+  button("Account",this::settings,false);
+  button(savedOnly?"Show all venues":"★   Saved venues",()->{savedOnly=!savedOnly;home("");},false);
+  EditText query=field("Sport, area or venue",1);query.setText(search);
+  query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+  query.setOnEditorActionListener((v,action,event)->{home(v.getText().toString().trim());return true;});
   button("Search",()->home(query.getText().toString().trim()),false);
   if(!search.isEmpty())button("Clear search",()->home(""),false);
   boolean found=false;
   for(int i=0;i<names.length;i++){
    final int id=i;
-   if(!(names[i]+" "+sports[i]).toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT)))continue;
-   found=true;photo(photos[i]);button(names[i]+"\n"+sports[i]+"   ·   ₹"+cost[i]+"   →",()->slots(id,LocalDate.now(ist)),false);
+   if(savedOnly&&!favorites().getBoolean(""+i,false))continue;
+   if(!(names[i]+" "+sports[i]+" "+areas[i]).toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT)))continue;
+   found=true;photo(photos[i]);button(names[i]+"\n"+areas[i]+" · "+sports[i]+" · ₹"+cost[i]+" →",()->slots(id,LocalDate.now(ist)),false);
   }
-  if(!found)text("No matches. Try another sport.",16,-1);
+  if(!found)text(savedOnly?"No matches. Open a venue and tap Save venue to keep it here on this phone.":"No matches. Try another area or sport.",16,-1);
+ }
+ void settings(){
+  screen("My account",true);
   button("Sign out",()->api("session","POST",json("action","logout"),s->{cookie="";login(false);}),false);
+  text("Delete account",20,-1);
+  text("Request removal of your sign-in account, sessions and demo bookings. Requests are reviewed manually. Clear app storage separately to remove local preferences.",15,-1);
+  button("Request account deletion",()->confirm("Request permanent deletion of this account and its bookings?",()->api("session","POST",json("action","requestDeletion","confirm","DELETE"),s->{
+   if(new JSONObject(s).getBoolean("requested"))text("Request received. Pending manual review.",16,lime);
+  })),false);
  }
  void slots(int id,LocalDate date){
   api("bookings?id="+id+"&d="+date,"GET",null,s->{
    JSONArray taken=new JSONArray(s);
    screen(names[id],true);photo(photos[id]);text("60 minutes · ₹"+cost[id]+" · IST",16,-1);
+   text(areas[id]+" · "+sports[id],16,-1);
+   boolean saved=favorites().getBoolean(""+id,false);
+   button(saved?"★   Remove from saved":"☆   Save venue",()->{
+    favorites().edit().putBoolean(""+id,!saved).apply();slots(id,date);
+   },false);
    button(date+"   ·   Change date",()->{
     DatePickerDialog picker=new DatePickerDialog(this,(v,y,m,d)->slots(id,LocalDate.of(y,m+1,d)),date.getYear(),date.getMonthValue()-1,date.getDayOfMonth());
     picker.getDatePicker().setMinDate(System.currentTimeMillis());
@@ -128,6 +153,7 @@ public class Main extends Activity {
     JSONObject item=list.getJSONObject(i);
     int id=item.getInt("id");String d=item.getString("d"),t=item.getString("t");
     text(names[id],20,-1);text(d+" · "+t+" IST · ₹"+item.getString("total")+" · Demo",15,-1);
+    button("Book again",()->slots(id,LocalDate.now(ist)),false);
     if(future(d,t))button("Cancel booking",()->confirm("Cancel "+names[id]+" on "+d+" at "+t+"?",()->api("bookings","DELETE",json("id",id,"d",d,"t",t),result->bookings())),false);
    }
   });

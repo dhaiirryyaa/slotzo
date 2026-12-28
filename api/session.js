@@ -12,6 +12,17 @@ export default async function handler(req,res){
   const sql=await database()
   const {action,password,credential}=req.body||{}
   let username=req.body?.username,account
+  if(action==='requestDeletion'){
+    const player=await session(req)
+    if(!player)return fail(401,'Sign in again to request deletion.')
+    if(req.body.confirm!=='DELETE')return fail(400,'Type DELETE to confirm.')
+    await sql.begin(async tx=>{
+      await tx`create table if not exists slotzo_private.deletion_requests(account uuid primary key, requested_at timestamptz not null default now())`
+      await tx`alter table slotzo_private.deletion_requests enable row level security`
+      await tx`insert into slotzo_private.deletion_requests(account) values(${player.account}) on conflict do nothing`
+    })
+    return res.json({requested:true})
+  }
   if(action==='logout'){
     await sql`delete from slotzo_private.sessions where token=${digest(req.cookies?.[cookie]||'')}`
     setSession(res,true)
