@@ -21,7 +21,7 @@ function enterSite(player){
 }
 async function signOut(button){
  button.disabled=true
- try{await authRequest({action:'logout'});location.replace(document.body.dataset.mobile?'/mobile.html':document.body.dataset.owner?'/owners.html':'/')}
+ try{await authRequest({action:'logout'});location.replace(document.body.dataset.mobile?location.pathname:document.body.dataset.owner?'/owners.html':'/')}
  catch{button.disabled=false;button.textContent='Retry sign out'}
 }
 form.querySelector('#reveal').onclick=e=>{

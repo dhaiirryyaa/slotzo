@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="slotzo-build" content="development" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="court.svg" />
+    <title>SlotZo Partner</title>
+    <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
+    <meta name="theme-color" content="#c1fc43" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="mobile.css"></head>
+  <body class="locked" data-mobile="true" data-owner="true"><div class="phone">
+    <div class="appTop">
+      <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
+      <span class="chip" id="city">Partner</span>
+    </div>
+    <div id="entry">
+      <div class="pitch"><div>Your venue.<br><span>Your business.</span></div></div>
+      <div class="access">
+        <form id="login">
+          <h1 id="welcome">Venue owner login</h1>
+          <p id="introLogin">Manage your listings and reservations.</p>
+          <label>Username<input required name="username" autocomplete="username" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3–24 letters, numbers or underscores" placeholder="Your username" autocapitalize="none"></label>
+          <label>Password<span class="passwordBox"><input required name="password" autocomplete="current-password" type="password" minlength="8" maxlength="100" placeholder="At least 8 characters"><button type="button" id="reveal">Show</button></span></label>
+          <div role="alert" id="notice"></div>
+          <button class="enter" disabled>Sign in</button>
+          <p class="switch"><span>New partner?</span> <button type="button" id="switchMode">Create account</button></p>
+        </form>
+      </div>
+    </div>
+<main></main><nav></nav></div>
+<dialog id="contentDialog"><button class="close circle" aria-label="Close" onclick="this.closest('dialog').close()">✕</button><section></section></dialog>
+<script src="lucide.js"></script><script src="venues.js"></script><script src="mobile.js"></script><script src="login.js"></script>
+</body></html>
+

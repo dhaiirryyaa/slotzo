@@ -9,7 +9,7 @@ async function complete({credential}){
   const {code,error}=await res.json()
   if(!res.ok||!/^[a-f0-9]{64}$/.test(code))throw Error(error||'Sign-in failed.')
   const back=document.querySelector('#back')
-  back.href='slotzo://signin?code='+code
+  back.href=(location.search==='?partner=1'?'slotzopartner':'slotzo')+'://signin?code='+code
   back.hidden=false
   message.textContent='Tap below within two minutes to finish signing in on this phone.'
  }catch(err){message.textContent=err.message+' Return to the app and try again.'}

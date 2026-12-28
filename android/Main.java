@@ -12,12 +12,15 @@ import org.json.JSONObject;
 
 public class Main extends Activity {
  static final String SITE="https://slotzo.in";
- static final String APP=SITE+"/mobile.html";
+ String APP;
+ boolean partner;
  WebView web;
  boolean foreground,ownerLogin,busy;
  void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle state){
   super.onCreate(state);
+  partner=getPackageName().equals("in.slotzo.partner");
+  APP=SITE+(partner?"/partner.html":"/mobile.html");
   getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   web=new WebView(this);
   FrameLayout shell=new FrameLayout(this);
@@ -92,7 +95,7 @@ public class Main extends Activity {
   new Thread(()->{
    HttpURLConnection connection=null;
    try{
-    connection=(HttpURLConnection)new URL("https://slotzo.in/android-release.json").openConnection();
+    connection=(HttpURLConnection)new URL(SITE+(partner?"/partner-release.json":"/android-release.json")).openConnection();
     connection.setUseCaches(false);connection.setInstanceFollowRedirects(false);
     connection.setConnectTimeout(6000);connection.setReadTimeout(6000);
     connection.setRequestProperty("Cache-Control","no-cache");
@@ -120,7 +123,7 @@ public class Main extends Activity {
       .setMessage(notes+"\n\nOpen the downloaded APK and tap Update to finish.")
       .setCancelable(!required)
       .setPositiveButton("Update now",(d,i)->{
-       openUpdate("https://slotzo.in/SlotZo-"+version+".apk");
+       openUpdate(SITE+(partner?"/SlotZo-Partner-":"/SlotZo-")+version+".apk");
        if(required)finish();
       });
      if(required)dialog.setNegativeButton("Exit",(d,i)->finish());
@@ -151,13 +154,13 @@ public class Main extends Activity {
    new java.security.SecureRandom().nextBytes(random);
    verifier=hex(random);
    String challenge=hex(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("UTF-8")));
-   startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://slotzo.in/android-login.html#"+challenge)));
+   startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(SITE+"/android-login.html"+(partner?"?partner=1":"")+"#"+challenge)));
   }catch(Exception e){verifier=null;toast("Open a browser to continue with Google.");}
  }
  protected void onNewIntent(android.content.Intent intent){
   super.onNewIntent(intent);
   android.net.Uri uri=intent.getData();
-  if(uri==null||!"slotzo".equals(uri.getScheme())||!"signin".equals(uri.getHost())||verifier==null||busy)return;
+  if(uri==null||!(partner?"slotzopartner":"slotzo").equals(uri.getScheme())||!"signin".equals(uri.getHost())||verifier==null||busy)return;
   String code=uri.getQueryParameter("code");
   if(code==null||!code.matches("[0-9a-f]{64}"))return;
   String proof=verifier;verifier=null;
