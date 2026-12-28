@@ -1,3 +1,4 @@
+import {partnerStats} from '../lib/partner.js'
 import {hub,initHub} from '../lib/hub.js'
 import {session,database} from '../lib/session.js'
 import {sameOrigin} from '../lib/security.js'
@@ -20,6 +21,10 @@ export default async function handler(req,res){
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
     await ready
+    if(req.query.view==='analytics'){
+      if(req.method!=='GET')return res.status(405).json({})
+      return res.json(await partnerStats(query,owner))
+    }
     if(req.query.view==='hub'){
       await (hubReady??=initHub(query).catch(err=>{hubReady=null;throw err}))
       const [status,result]=await sql.begin(tx=>hub((q,args=[])=>tx.unsafe(q,args),user,req.method,req.method==='GET'?req.query:req.body||{}))

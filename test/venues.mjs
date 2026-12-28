@@ -1,3 +1,4 @@
+import {isPartner,partnerStats} from '../lib/partner.js'
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -14,6 +15,8 @@ const data={name:'Court',sport:'Tennis',area:'HSR',address:'Main road',price:500
 const save=(owner,v)=>venues(query,owner,'POST',v)
 const list=async owner=>(await venues(query,owner,'GET'))[1]
 const [, {id}]=await save(a,data)
+assert.equal(await isPartner(query,a),true)
+assert.equal(await isPartner(query,b),false)
 assert.equal((await list(a)).length,1)
 assert.deepEqual(await list(b),[])
 assert.deepEqual(await list(null),[])
@@ -81,6 +84,15 @@ assert.equal((await pay(b,'verify'))[1].paid,true)
 assert.equal((await call(a,null,{view:'owner'}))[1][0].paid,true)
 assert.equal((await call(b,null,{view:'mine'}))[1][0].receipt,link.id)
 assert.equal((await call(b,'cancel'))[0],409)
+const [stats]=await partnerStats(query,a)
+assert.equal(stats.bookings,1)
+assert.equal(stats.upcoming,1)
+assert.equal(stats.cancelled,1)
+assert.equal(stats.available,0)
+assert.equal(stats.collected,'500')
+assert.deepEqual(await partnerStats(query,b),[])
 await save(a,{...data,id})
+assert.equal(await isPartner(query,a),true)
+assert.equal((await partnerStats(query,a))[0].published,false)
 assert.deepEqual(await list(null),[])
 await db.close()

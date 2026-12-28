@@ -143,7 +143,7 @@ function editVenue(index,adminEdit=false){
   data.published=event.submitter?.value==='publish'
   if(data.published&&!venue.published&&!confirm('Publish these details and your business phone number publicly?'))return
   editor.querySelectorAll('button').forEach(b=>b.disabled=true)
-  try{await request(data);await dashboard();scrollTo(0,0)}catch(err){
+  try{await request(data);if(document.body.dataset.mobile&&!adminEdit)activatePartner();await dashboard();scrollTo(0,0)}catch(err){
    editor.querySelector('[role=alert]').textContent=err.message
    editor.querySelectorAll('button').forEach(b=>b.disabled=false)
   }

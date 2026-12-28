@@ -12,6 +12,7 @@ function enterSite(player){
    return
  }
  window.player=player
+ if(document.body.dataset.mobile&&player.partner)activatePartner()
  form.reset()
  const script=document.createElement('script')
  script.src=document.body.dataset.mobile?'/app.js?v='+currentBuild:document.body.dataset.owner?'/venues.js':'/app.js'

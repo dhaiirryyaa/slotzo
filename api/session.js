@@ -1,15 +1,25 @@
+import {isPartner} from '../lib/partner.js'
+import {initVenues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
 import {OAuth2Client} from 'google-auth-library'
 import {randomBytes} from 'node:crypto'
 import {init} from '../lib/bookings.js'
 import {sameOrigin,clientIp} from '../lib/security.js'
+let venueReady
+async function accountInfo(player){
+  if(!player)return {googleClientId:process.env.GOOGLE_CLIENT_ID}
+  const sql=await database()
+  const query=(q,args=[])=>sql.unsafe(q,args)
+  venueReady??=initVenues(query).catch(error=>{venueReady=null;throw error})
+  return {...player,partner:await isPartner(query,player.account)}
+}
 const googleClient=new OAuth2Client()
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  const fail=(code,error)=>res.status(code).json({error})
  try{
   if(req.method==='GET'&&req.query?.android==='1')return res.json({googleClientId:process.env.GOOGLE_CLIENT_ID})
-  if(req.method==='GET')return res.json(await session(req)||{googleClientId:process.env.GOOGLE_CLIENT_ID})
+  if(req.method==='GET')return res.json(await accountInfo(await session(req)))
   if(req.method!=='POST'||req.headers['x-slotzo']!=='1'||!sameOrigin(req))return fail(403,'Invalid request origin.')
   const sql=await database()
   const {action,password,credential}=req.body||{}
@@ -94,6 +104,6 @@ export default async function handler(req,res){
       await tx`update slotzo_private.bookings set owner=${account} where owner=${previous} and not exists(select 1 from auth.users where id=${previous}) and not exists(select 1 from slotzo_private.google_accounts where id=${previous})`
     }
   })
-  return res.json({account,username})
+  return res.json(await accountInfo({account,username}))
  }catch{return fail(503,'Sign-in service unavailable. Please try again shortly.')}
 }

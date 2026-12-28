@@ -1,7 +1,7 @@
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
 const playerPath=location.pathname==='/mobile.html'?'/mobile.html':'/'
-const ownerLogin=new URLSearchParams(location.search).get('owner')==='1'
+let ownerLogin=new URLSearchParams(location.search).get('owner')==='1'
 if(ownerLogin){
  const city=document.querySelector('#city')
  if(city)city.textContent='Venue management'
@@ -10,7 +10,28 @@ if(ownerLogin){
  document.querySelector('#partnerEntry').href=playerPath
  document.querySelector('#partnerEntry').textContent='Back to player login'
 }
-const tabsForApp=ownerLogin?[3,2,4]:[0,5,6,7,8]
+let tabsForApp=ownerLogin?[3]:[0,5,6,7,8]
+function activatePartner(){
+ if(!window.player.partner){
+   try{localStorage.setItem('slotzo:partner-change',window.player.account)}catch{}
+ }
+ ownerLogin=true
+ window.player.partner=true
+ tabsForApp=[3,9]
+ const top=document.querySelector('.appTop')
+ top.lastElementChild.outerHTML='<button class="chip" onclick="partnerAccount()">Account</button>'
+}
+function partnerAccount(){
+ popup('<h2>Partner account</h2><p>@'+safe(player.username)+'</p>'+
+   (androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+
+   btn('Sign out','signOut(this)','cta')+'<p><a href="/account.html">Request account deletion</a></p>')
+}
+window.addEventListener('storage',event=>{
+ if(event.key==='slotzo:partner-change'&&event.newValue===window.player?.account&&!window.player.partner)location.reload()
+})
+window.addEventListener('pageshow',event=>{
+ if(event.persisted&&window.player)location.reload()
+})
 let mobileSaved=false, mobileIndex=0, generation=0, refreshTimer
 window.slotzoBack=()=>{
  const dialog=document.querySelector('dialog[open]')
@@ -37,19 +58,20 @@ document.addEventListener('visibilitychange',checkInterface)
 function mobileTab(i){
  const restored=sessionStorage.getItem('resumeTab'+location.pathname+location.search)
  sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
- if(restored&&/^[0-8]$/.test(restored))i=Number(restored)
- if(!tabsForApp.includes(i)&&![2,4].includes(i))i=tabsForApp[0]
+ if(restored&&/^[0-9]$/.test(restored))i=Number(restored)
+ if(!tabsForApp.includes(i)&&!(i===2||(!ownerLogin&&i===4)))i=tabsForApp[0]
  mobileIndex=i
  clearTimeout(refreshTimer)
  generation++
  root.scrollTop=0
- document.querySelector('nav').innerHTML=tabsForApp.map(n=>btn(icon(['house','map','calendar-days','store','user-round'][n])+['Home','Venues','Bookings','My venues','Profile'][n],'mobileTab('+n+')',n===i?'active':'')).join('')
+ if(ownerLogin)document.querySelector('nav').innerHTML=tabsForApp.map(n=>btn(icon(n===3?'store':'chart-column')+(n===3?'My listings':'Analytics'),'mobileTab('+n+')',n===i||i===2&&n===3?'active':'')).join('')
  root.innerHTML=''
- if(ownerLogin&&document.querySelector('#partnerEntry'))document.querySelector('#partnerEntry').textContent='Back to player home'
+ if(ownerLogin&&!player.partner&&document.querySelector('#partnerEntry'))document.querySelector('#partnerEntry').textContent='Back to player home'
  if(!ownerLogin){
    hub.header(i)
    if(i>=5)return hub.open(i)
  }
+ if(i===9)partnerAnalytics()
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(ownerLogin)
@@ -58,6 +80,7 @@ function mobileTab(i){
  paint()
 }
 function partnerLink(){
+ if(player.partner)return ''
  return ownerLogin?'<a class="chip active wideBtn" href="'+playerPath+'">Back to player home →</a>':'<a class="chip active wideBtn" href="'+playerPath+'?owner=1">Partner with us →</a>'
 }
 async function mobileHome(){
@@ -105,13 +128,30 @@ async function mobileApi(path,data){
 }
 async function mobileDirectory(owner){
  const key=generation
- root.innerHTML=(owner?partnerLink():'')+'<h2>'+(owner?'Partner with us':'Listed venues')+'</h2>'+(owner?btn('Upcoming bookings','mobileTab(2)','cta')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
+ root.innerHTML=(owner&&playerPath==='/mobile.html'?partnerLink():'')+'<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
  try{
   const data=await mobileApi(owner?'':'?view=directory')
   if(key!==generation||!root.querySelector('section'))return
   listings=data
+  if(owner&&data.length&&!player.partner){activatePartner();mobileTab(3);return}
+  root.querySelector('section').className='grid'
   root.querySelector('section').innerHTML=data.map((v,i)=>'<article class="panel">'+venueGallery(v,i)+'<h3>'+safe(v.name)+'</h3><p>'+safe(v.sport)+' · '+safe(v.area)+'<br>₹'+v.price+' / hour '+(owner?(v.published?'· Published':'· Draft'):'')+'</p>'+btn(owner?'Manage slots':'See availability','mobileSchedule('+i+')','cta')+(owner?btn('Edit listing','editVenue('+i+')','chip wideBtn'):'')+'</article>').join('')||'<p>No venues yet.</p>'
  }catch(e){if(key===generation)root.innerHTML=safe(e.message)}
+}
+function partnerAnalytics(){
+ root.innerHTML=row('Analytics',btn('Refresh','mobileTab(9)'))+
+   '<p>All your listings · Updates every 5 seconds</p><div id="stream">Loading analytics…</div>'
+ watchMobile('analytics',rows=>{
+   if(!rows.length)return '<p>No listings yet.</p>'
+   const metrics={bookings:'Reservations',upcoming:'Upcoming bookings',available:'Open future slots',cancelled:'Cancellations',collected:'Verified online payments'}
+   const numbers=Object.keys(metrics)
+   const total=Object.fromEntries(numbers.map(k=>[k,rows.reduce((sum,r)=>sum+Number(r[k]),0)]))
+   const format=(k,v)=>(k==='collected'?'₹':'')+Number(v).toLocaleString('en-IN')
+   return '<div class="partnerStats">'+numbers.map(k=>'<div><small>'+metrics[k]+'</small><strong>'+format(k,total[k])+'</strong></div>').join('')+
+     '</div><p>Reservations include past and upcoming bookings. Online totals exclude offline payments. Cancelled bookings are tracked from the history update onward.</p>'+
+     '<h3>By listing</h3><div class="grid">'+rows.map(v=>'<article class="panel"><small>'+(v.published?'Published':'Draft')+'</small><h3>'+safe(v.name)+'</h3>'+
+     numbers.map(k=>'<p class="row">'+metrics[k]+'<b>'+format(k,v[k])+'</b></p>').join('')+'</article>').join('')+'</div>'
+ })
 }
 function watchMobile(path,draw){
  const key=++generation
@@ -119,7 +159,7 @@ function watchMobile(path,draw){
  async function update(){
   if(key!==generation)return
   if(!document.hidden)try{
-   const data=await mobileApi('?view=calendar&'+path)
+   const data=await mobileApi(path==='analytics'?'?view=analytics':'?view=calendar&'+path)
    if(key===generation)root.querySelector('#stream').innerHTML=draw(data)||'<p>Nothing scheduled yet.</p>'
   }catch(e){if(key===generation)root.querySelector('#stream').textContent=e.message}
   if(key===generation)refreshTimer=setTimeout(update,5000)
