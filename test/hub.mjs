@@ -10,6 +10,13 @@ await q("create schema slotzo_private");
 await initVenues(q);
 await initCalendar(q);
 await initHub(q);
+const catalogueOnly = async (statement) => {
+  assert.match(statement,/pg_catalog/);
+  return q(statement);
+};
+await initHub(catalogueOnly);
+await initVenues(catalogueOnly);
+await initCalendar(catalogueOnly);
 const [a, b, c] = ["host", "player", "other"].map((username) => ({
   account: randomUUID(),
   username,
