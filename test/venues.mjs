@@ -21,7 +21,7 @@ const live={...data,id,published:true}
 assert.equal((await save(b,live))[0],404)
 assert.equal((await save(a,{...live,price:-1}))[0],400)
 await save(a,live)
-assert.deepEqual(await list(null),[{...live,photos:[]}])
+assert.deepEqual(await list(null),[{...live,info:{},photos:[]}])
 const photos=[1,2].map(n=>'data:image/jpeg;base64,'+readFileSync('public/'+n+'.jpg').toString('base64'))
 assert.equal((await save(a,{...live,photos}))[0],200)
 const ids=(await list(null))[0].photos

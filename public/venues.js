@@ -102,7 +102,7 @@ function listingCards(term){
   <b>₹${v.price} / hour</b><div class="actions">${ownerMode?'<button class="cta" onclick="editVenue('+i+')">Manage listing</button>':'<a class="chip active" href="tel:+91'+v.phone+'">Call +91 '+v.phone+'</a>'}</div></article>`
  }).join('')||'<p>'+(term?'No matches.':ownerMode?'Create your first listing to get started.':'No venues published yet.')+'</p>'
 }
-function editVenue(index){
+function editVenue(index,adminEdit=false){
  const venue=listings[index]||{}
  function field(key,label,extra=''){
   return `<label>${label}<input name="${key}" required maxlength="120" value="${escapeText(venue[key])}" ${extra}></label>`
@@ -114,6 +114,8 @@ function editVenue(index){
  <div class="previews"></div><p role="status">The cover appears first on Home.</p>
  <label>Sport<select name="sport">${sportsList.map(s=>'<option '+(s===venue.sport?'selected':'')+'>'+s+'</option>').join('')}</select></label>
  ${field('area','Neighbourhood')}${field('address','Street address')}
+ <label>Setting<select name="setting">${['','Indoor','Outdoor','Both'].map(x=>'<option value="'+x+'" '+(venue.info?.setting===x?'selected':'')+'>'+(x||'Unspecified')+'</option>').join('')}</select></label>
+ ${Object.entries({capacity:'Max players per slot',facilities:'Facilities',rules:'Venue rules',policy:'Cancellation and refund policy',lat:'Latitude',lng:'Longitude'}).map(([name,label])=>'<label>'+label+' (optional)<input name="'+name+'" maxlength="400" '+(name==='capacity'?'type="number" min="1" max="9999"':name==='lat'||name==='lng'?'type="number" step="any"':'')+' value="'+escapeText(venue.info?.[name])+'"></label>').join('')}
  ${field('price','Hourly price (₹)','type="number" min="1" max="100000"')}
  ${field('hours','Opening hours (IST)','readonly aria-haspopup="dialog" placeholder="Choose days or date and times" style="cursor:pointer"')}
  ${field('phone','Public business number (+91)','type="tel" pattern="[0-9]{10}" placeholder="10 digits"')}
@@ -135,6 +137,7 @@ function editVenue(index){
   if(!hours.value)return hours.click()
   const data=Object.fromEntries(new FormData(editor))
   data.id=venue.id
+  if(adminEdit)data.adminEdit=true
   data.photos=photos
   data.price=Number(data.price)
   data.published=event.submitter?.value==='publish'

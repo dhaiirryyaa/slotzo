@@ -1,0 +1,1109 @@
+const hub = (() => {
+  const invite = new URLSearchParams(location.search).get("invite") || "";
+  let state = { games: [], ranking: [], notices: [] },
+    prefs = { area: "", personal: true, alerts: true, interests: [] },
+    loaded = false;
+  const api = (data) => mobileApi("?view=hub", data);
+  const read = async () => {
+    const result = await mobileApi(
+      "?view=hub&invite=" + encodeURIComponent(invite),
+    );
+    state = result;
+    if (result.settings) prefs = result.settings;
+    loaded = true;
+  };
+  const initial = () => (invite ? 7 : 0);
+  const area = () => prefs.area.toLowerCase();
+  const title = () => "Venues in " + safe(prefs.area || "Bengaluru");
+  const topics = () => [
+    ...new Set([
+      ...sports,
+      ...listings.map((v) => v.sport),
+      "Movies",
+      "Dining",
+      "Events",
+      "Adventure",
+      "Stays",
+      "Getaways",
+    ]),
+  ];
+  const tools = () =>
+    '<div class="tools"><button onclick="hub.settings()" class="locality">' +
+    safe(prefs.area || "Bengaluru") +
+    " ▾</button>" +
+    ["bell", "calendar-days", "user-round"]
+      .map(
+        (name, i) =>
+          '<button aria-label="' +
+          ["Notifications", "Bookings", "Profile"][i] +
+          '" onclick="' +
+          ["hub.news()", "mobileTab(2)", "mobileTab(4)"][i] +
+          '">' +
+          icon(name) +
+          (i === 0 &&
+          prefs.alerts &&
+          state.notices.some((n) => !db.readAt || n.created > db.readAt)
+            ? "•"
+            : "") +
+          "</button>",
+      )
+      .join("") +
+    "</div>";
+  function header(i) {
+    theme();
+    db.savedListings ??= [];
+    db.recent ??= [];
+    db.hidden ??= [];
+    $("nav").innerHTML = tabsForApp
+      .map((n, j) =>
+        btn(
+          icon(symbols[j]) + tabs[j],
+          "mobileTab(" + n + ")",
+          n === i ? "active" : "",
+        ),
+      )
+      .join("");
+    $(".appTop").lastElementChild.outerHTML = tools();
+    paint();
+  }
+  const field = (label, name, value = "", attrs = "") =>
+    "<label>" +
+    label +
+    '<input name="' +
+    name +
+    '" value="' +
+    safe(value) +
+    '" ' +
+    attrs +
+    "></label>";
+  const select = (label, name, values, val) =>
+    "<label>" +
+    label +
+    '<select name="' +
+    name +
+    '">' +
+    values
+      .map(
+        (x) =>
+          "<option " +
+          (val === x ? "selected" : "") +
+          ">" +
+          safe(x) +
+          "</option>",
+      )
+      .join("") +
+    "</select></label>";
+  const checks = (values) =>
+    '<div class="choices">' +
+    topics()
+      .map(
+        (x) =>
+          '<label><input type="checkbox" name="interest" value="' +
+          safe(x) +
+          '" ' +
+          (values.includes(x) ? "checked" : "") +
+          ">" +
+          safe(x) +
+          "</label>",
+      )
+      .join("") +
+    "</div>";
+  const submit = (t) => '<button class="cta" type="submit">' + t + "</button>";
+  function settings() {
+    popup(
+      '<h2>Play preferences</h2><form onsubmit="event.preventDefault();hub.preferences(this)">' +
+        field(
+          "Bengaluru area",
+          "area",
+          prefs.area,
+          'placeholder="All areas" maxlength="80"',
+        ) +
+        "<h3>My interests</h3>" +
+        checks(prefs.interests) +
+        select(
+          "Appearance",
+          "theme",
+          ["Light", "Dark", "System"],
+          ["Light", "Dark", "System"][db.theme],
+        ) +
+        select(
+          "Personalised suggestions",
+          "personal",
+          ["On", "Off"],
+          prefs.personal ? "On" : "Off",
+        ) +
+        select(
+          "Show notification badge",
+          "alerts",
+          ["On", "Off"],
+          prefs.alerts ? "On" : "Off",
+        ) +
+        "<p>When enabled, we use your interests, saves and recent activity. Unique venue views count toward weekly trends. No GPS required.</p>" +
+        submit("Save preferences") +
+        "</form>",
+    );
+  }
+  async function preferences(form) {
+    const f = new FormData(form);
+    try {
+      const p = {
+        area: f.get("area").trim(),
+        personal: f.get("personal") === "On",
+        alerts: f.get("alerts") === "On",
+        interests: f.getAll("interest"),
+      };
+      await api({ action: "prefs", ...p });
+      prefs = p;
+      db.theme = form.elements.theme.selectedIndex;
+      save();
+      dlg.close();
+      mobileTab(mobileIndex);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  function profile() {
+    return (
+      '<div class="actions">' +
+      btn("Preferences", "hub.settings()") +
+      btn("Saved venues", "mobileSaved=true;mobileTab(0)") +
+      btn("Reservations", "mobileTab(2)") +
+      btn("Get support", "hub.support()") +
+      (state.reports ? btn("Admin", "hub.reports()") : "") +
+      "</div>"
+    );
+  }
+  async function news() {
+    try {
+      await read();
+      db.readAt = state.notices[0]?.created;
+      save();
+      header(mobileIndex);
+      popup(
+        "<h2>Notifications</h2>" +
+          (state.upcoming || [])
+            .map(
+              (b) =>
+                "<p>Upcoming · " +
+                safe(b.name) +
+                " · " +
+                b.day +
+                " at " +
+                b.hour +
+                ":00 IST</p>",
+            )
+            .join("") +
+          (state.notices
+            .map((n) => "<p>" + safe(n.message) + "</p>")
+            .join("") || "<p>No new game updates.</p>") +
+          btn("View bookings", "dlg.close();mobileTab(2)"),
+      );
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  async function support() {
+    const reason = prompt(
+      "Describe your issue. Include a contact email if you need a reply. Never include passwords or card details.",
+    );
+    if (reason)
+      try {
+        await api({ action: "support", reason });
+        alert("Request recorded");
+      } catch (e) {
+        alert(e.message);
+      }
+  }
+  async function manage(action, i, form) {
+    if (!form && !confirm("Confirm this change?")) return;
+    try {
+      const data = form
+        ? Object.fromEntries(new FormData(form))
+        : { id: (action === "unpublish" ? listings : state.campaigns)[i].id };
+      await api({ action, ...data });
+      await read();
+      listings = await mobileApi("?view=directory");
+      reports();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  function offers() {
+    return (state.promos || [])
+      .map((p) => {
+        const i = listings.findIndex((v) => v.id === p.venue && local(v));
+        return i < 0
+          ? ""
+          : btn(
+              safe(p.title) +
+                " · " +
+                safe(listings[i].name) +
+                (p.code ? " · Show " + safe(p.code) + " at venue" : "") +
+                " →",
+              "mobileSchedule(" + i + ")",
+              "chip wideBtn",
+            );
+      })
+      .join("");
+  }
+  function reports() {
+    popup(
+      "<h2>Admin</h2><p>" +
+        Object.entries(state.stats)
+          .map(([k, v]) => k + " · " + v)
+          .join("<br>") +
+        "<br>" +
+        state.metrics.map((m) => safe(m.event) + " · " + m.hits).join("<br>") +
+        "</p><h3>Listings</h3>" +
+        btn("New venue", "dlg.close();editVenue()") +
+        listings
+          .map(
+            (v, i) =>
+              btn(
+                "Edit " + safe(v.name),
+                "dlg.close();editVenue(" + i + ",true)",
+              ) +
+              btn(
+                "Unpublish " + safe(v.name),
+                "hub.manage('unpublish'," + i + ")",
+              ),
+          )
+          .join("") +
+        '<h3>Schedule a venue offer</h3><form onsubmit="event.preventDefault();hub.manage(\'promo\',0,this)"><label>Venue<select required name="venue">' +
+        listings
+          .map(
+            (v) => '<option value="' + v.id + '">' + safe(v.name) + "</option>",
+          )
+          .join("") +
+        "</select></label>" +
+        field("Offer terms", "title", "", 'required maxlength="80"') +
+        field("In-person code", "code") +
+        field("Starts", "begins", day(), 'required type="date"') +
+        field("Ends", "ends", day(7), 'required type="date"') +
+        submit("Schedule") +
+        "</form>" +
+        state.campaigns
+          .map((p, i) =>
+            btn(
+              "Remove " + safe(p.title) + " · " + p.ends,
+              "hub.manage('removePromo'," + i + ")",
+            ),
+          )
+          .join("") +
+        "<h2>Reports & support</h2>" +
+        (state.reports
+          .map(
+            (r, i) =>
+              "<p>" +
+              safe(r.reason) +
+              "</p>" +
+              btn("Resolve", "hub.resolve(" + i + ")"),
+          )
+          .join("") || "All clear"),
+    );
+  }
+  async function resolve(i) {
+    try {
+      await api({ action: "resolve", id: state.reports[i].id });
+      await read();
+      reports();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  const banner = (tag, name, text, to, img) =>
+    '<button class="spot" style="background-image:linear-gradient(90deg,#071723f7,#07172344),url(' +
+    img +
+    '.jpg)" onclick="mobileTab(' +
+    to +
+    ')"><small>' +
+    tag +
+    "</small><strong>" +
+    name +
+    "</strong><span>" +
+    text +
+    " →</span></button>";
+  async function home() {
+    const k = generation;
+    root
+      .querySelector(".search")
+      .insertAdjacentHTML(
+        "afterend",
+        '<div class="spots">' +
+          banner(
+            "PLAN • BENGALURU",
+            "Make time to play",
+            "Build a plan",
+            5,
+            6,
+          ) +
+          banner("COMMUNITY", "Find your team", "Join a game", 7, 2) +
+          banner(
+            "EXPERIENCES",
+            "Try something new",
+            "Explore activities",
+            8,
+            4,
+          ) +
+          '</div><div class="choices rail">' +
+          [
+            ...new Set([
+              ...listings.map((v) => v.sport),
+              ...sports,
+              "Paintball",
+            ]),
+          ]
+            .map((s) => btn(safe(s), "hub.filter(this.textContent)"))
+            .join("") +
+          btn("All sports", "hub.filter('')") +
+          "</div>",
+      );
+    mobileFeed();
+    try {
+      await read();
+      if (k === generation) {
+        header(0);
+        mobileFeed();
+      }
+    } catch {}
+  }
+  function filter(t) {
+    mobileSaved = false;
+    root.querySelector("input").value = t;
+    mobileFeed();
+  }
+  function visit(id) {
+    if (!loaded || !prefs.personal) return;
+    db.recent = [id, ...db.recent.filter((x) => x !== id)].slice(0, 10);
+    save();
+    api({ action: "view", id }).catch(() => {});
+  }
+  const rank = (v) => state.ranking.find((r) => r.id === v.id) || {};
+  const local = (v) => v.area.toLowerCase().includes(area());
+  function cards(items, hide = false) {
+    return (
+      '<div class="grid">' +
+      (items
+        .map((v) => {
+          const i = listings.indexOf(v),
+            r = rank(v);
+          return (
+            '<article class="panel">' +
+            venueGallery(v, i, true) +
+            "<h3>" +
+            safe(v.name) +
+            "</h3><p>" +
+            safe(v.sport) +
+            " · " +
+            safe(v.area) +
+            " · ₹" +
+            v.price +
+            "/hr<br>" +
+            (r.next
+              ? "Next slot " + safe(r.next.slice(0, 16)) + " IST"
+              : "Check availability") +
+            "</p>" +
+            btn("View slots", "mobileSchedule(" + i + ")", "chip active") +
+            (hide ? btn("Not interested", "hub.dismiss(" + i + ")") : "") +
+            "</article>"
+          );
+        })
+        .join("") || "<p>No matching listings yet.</p>") +
+      "</div>"
+    );
+  }
+  const trending = () =>
+    listings
+      .filter((v) => local(v) && rank(v).views)
+      .sort((a, b) => rank(b).views - rank(a).views);
+  function extras(term, saved) {
+    if (saved || term) return;
+    const recent = db.recent
+      .map((id) => listings.find((v) => v.id === id))
+      .filter(Boolean);
+    $("#feed").insertAdjacentHTML(
+      "beforeend",
+      offers() +
+        (prefs.personal && recent.length
+          ? row("Recently viewed") + cards(recent.slice(0, 3))
+          : "") +
+        (trending().length
+          ? row("Trending this week") + cards(trending().slice(0, 3))
+          : ""),
+    );
+  }
+  function dismiss(i) {
+    db.hidden.push(listings[i].id);
+    save();
+    personal();
+  }
+  function personal() {
+    const score = (v) =>
+      Number(!!rank(v).next) * 2 +
+      (prefs.personal
+        ? Number(prefs.interests.includes(v.sport)) * 5 +
+          Number(db.savedListings.includes(v.id)) * 3 +
+          Number((state.history || []).some((h) => h.sport === v.sport)) * 3 +
+          Number(
+            !!db.lastSearch &&
+              [v.name, v.area, v.sport]
+                .join(" ")
+                .toLowerCase()
+                .includes(db.lastSearch),
+          ) *
+            2 +
+          Number(
+            listings.some(
+              (w) => db.recent.includes(w.id) && w.sport === v.sport,
+            ),
+          ) *
+            2
+        : 0);
+    const matches = listings
+      .filter((v) => local(v) && !db.hidden.includes(v.id))
+      .sort((a, b) => score(b) - score(a) || a.price - b.price);
+    root.innerHTML =
+      row("For You", btn("Edit interests", "hub.settings()")) +
+      "<p>" +
+      (prefs.personal
+        ? "Based on interests, saves, recent searches, past reservations and open slots."
+        : "Sorted by open slots and price.") +
+      '</p><div class="choices rail">' +
+      [
+        "All",
+        ...new Set(matches.map((v) => v.sport)),
+        "Dining",
+        "Movies",
+        "Events",
+      ]
+        .map((x, i) => btn(safe(x), "hub.topic(this.textContent," + i + ")"))
+        .join("") +
+      '</div><section id="results">' +
+      cards(matches, true) +
+      "</section>" +
+      (db.hidden.length
+        ? btn("Restore hidden venues", "db.hidden=[];save();mobileTab(6)")
+        : "") +
+      (trending().length
+        ? row("Popular nearby") +
+          cards(trending().filter((v) => !db.hidden.includes(v.id)))
+        : "") +
+      row("Offers") +
+      (offers() || "<p>No verified offers in this area yet.</p>");
+    paint();
+  }
+  function topic(t, i) {
+    if (!i) return personal();
+    if (categories.includes(t)) {
+      categoryIndex = categories.indexOf(t);
+      mobileTab(8);
+      return;
+    }
+    $("#results").innerHTML = cards(
+      listings.filter(
+        (v) => local(v) && v.sport === t && !db.hidden.includes(v.id),
+      ),
+      true,
+    );
+    paint();
+  }
+  let categoryIndex = 4;
+  function experiences() {
+    root.innerHTML =
+      row("Experiences") +
+      offers() +
+      '<div class="search">' +
+      icon("search") +
+      '<input type="search" placeholder="Search activities, stays, movies…" oninput="hub.results(this.value)"></div><div class="tiles">' +
+      categories
+        .map((x, i) =>
+          btn(
+            icon(
+              [
+                "clapperboard",
+                "bed",
+                "calendar-days",
+                "utensils",
+                "trees",
+                "plane",
+              ][i],
+            ) + safe(x),
+            "hub.category(" + i + ")",
+            categoryIndex === i ? "active" : "",
+          ),
+        )
+        .join("") +
+      '</div><section id="results"></section>';
+    results("");
+  }
+  function category(i) {
+    categoryIndex = i;
+    experiences();
+  }
+  function results(t) {
+    const q = t.toLowerCase().trim();
+    const list = listings.filter(
+      (v) =>
+        local(v) &&
+        [v.sport, v.area, v.name].join(" ").toLowerCase().includes(q),
+    );
+    const show = !q
+      ? [categoryIndex]
+      : categories
+          .map((_, i) => i)
+          .filter(
+            (i) =>
+              categories[i].toLowerCase().includes(q) ||
+              (i === 4 && (list.length || "paintball rr nagar".includes(q))),
+          );
+    $("#results").innerHTML =
+      show
+        .map(
+          (i) =>
+            row(safe(categories[i])) +
+            (i === 4
+              ? cards(q === "activities" ? listings.filter(local) : list) +
+                ("paintball rr nagar".includes(q) && "rr nagar".includes(area())
+                  ? '<article class="panel">' +
+                    pic("paint") +
+                    "<h3>BattleGrid Paintball</h3><p>RR Nagar · Demo only</p>" +
+                    btn("Preview", "details(10)") +
+                    "</article>"
+                  : "")
+              : "<p>Coming soon · Awaiting verified partners in Bengaluru.</p>"),
+        )
+        .join("") || "<p>No matches in this area.</p>";
+    paint();
+  }
+  let planData,
+    slots = [],
+    routes = [],
+    chosen = 0;
+  const timing = (g) =>
+    field(
+      "Date",
+      "date",
+      g?.date || day(1),
+      'type="date" required min="' + day() + '" max="' + day(365) + '"',
+    ) +
+    field(
+      "Start hour · IST",
+      "hour",
+      g?.hour ?? 17,
+      'type="number" required min="0" max="23"',
+    );
+  function planner() {
+    const p = planData || {};
+    root.innerHTML =
+      row("Plan") +
+      '<p>Build an itinerary from open one-hour slots in Bengaluru.</p><form class="panel" onsubmit="event.preventDefault();hub.build(this)"><div class="pair">' +
+      field(
+        "Budget ₹",
+        "budget",
+        p.budget || 500,
+        'type="number" required min="1" max="1000000"',
+      ) +
+      select("Budget type", "basis", ["Per person", "Whole group"], p.basis) +
+      field(
+        "Group size",
+        "size",
+        p.size || 2,
+        'type="number" required min="1" max="100"',
+      ) +
+      field("Area", "area", p.area ?? prefs.area, 'placeholder="Bengaluru"') +
+      timing(p) +
+      field(
+        "Hours",
+        "duration",
+        p.duration || 3,
+        'type="number" required min="1" max="24"',
+      ) +
+      select("Setting", "setting", ["Any", "Indoor", "Outdoor"], p.setting) +
+      field(
+        "Max distance · km",
+        "distance",
+        p.distance,
+        'type="number" min="1" max="500" placeholder="Optional · uses GPS"',
+      ) +
+      "</div><h3>Interests</h3>" +
+      checks(p.interests || []) +
+      submit("Find plans →") +
+      '</form><section id="routes"></section>';
+    if (planData) draw();
+  }
+  async function build(form) {
+    const f = new FormData(form),
+      p = Object.fromEntries(f);
+    p.duration = +p.duration;
+    p.total = p.budget * (p.basis === "Per person" ? p.size : 1);
+    p.interests = f.getAll("interest");
+    const k = generation;
+    try {
+      let position;
+      if (p.distance) {
+        if (!navigator.geolocation)
+          throw Error(
+            "Location unavailable. Clear distance to use manual area.",
+          );
+        position = (
+          await new Promise((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(
+              resolve,
+              () =>
+                reject(
+                  Error(
+                    "Location unavailable. Clear distance to use manual area.",
+                  ),
+                ),
+              { timeout: 8000 },
+            ),
+          )
+        ).coords;
+      }
+      const data = await api({ ...p, action: "plan" });
+      if (k !== generation) return;
+      planData = p;
+      slots = data
+        .map((s) => ({ ...s, v: listings.find((v) => s.id === v.id) }))
+        .filter(
+          (s) => s.v && (!position || within(s.v.info, position, p.distance)),
+        );
+      const filtered = slots.filter(
+        (s) => !p.interests.length || p.interests.includes(s.v.sport),
+      );
+      routes = [];
+      chosen = 0;
+      for (const seed of filtered) {
+        let left = p.total,
+          route = [];
+        for (const s of [seed, ...filtered]) {
+          if (
+            s.hour < seed.hour ||
+            s.price > left ||
+            route.some((x) => x.hour === s.hour)
+          )
+            continue;
+          route.push(s);
+          left -= s.price;
+          if (route.length === 3) break;
+        }
+        routes.push(route);
+        if (routes.length === 3) break;
+      }
+      draw();
+      $("#routes").scrollIntoView({ behavior: "smooth" });
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  function draw() {
+    const route = routes[chosen] || [],
+      total = route.reduce((t, s) => t + s.price, 0);
+    $("#routes").innerHTML =
+      row("Your itinerary") +
+      routes
+        .map((_, i) =>
+          btn(
+            "Plan " + (i + 1),
+            "hub.choose(" + i + ")",
+            i === chosen ? "chip active" : "chip",
+          ),
+        )
+        .join("") +
+      (route.length
+        ? "<h3>₹" +
+          total +
+          " total · ₹" +
+          (total / planData.size).toFixed(2) +
+          " each</h3><p>" +
+          planData.date +
+          " · IST · Estimates only. Confirm group capacity and travel time with each venue. Slots are not held.</p>" +
+          (total > planData.total
+            ? "<strong>Over budget by ₹" +
+              (total - planData.total) +
+              "</strong>"
+            : "")
+        : "<p>No matching stops. Try another date, budget or activity.</p>") +
+      route
+        .map(
+          (s, i) =>
+            '<article class="panel"><small>' +
+            s.hour +
+            ":00 – " +
+            (s.hour + 1) +
+            ":00 · ₹" +
+            s.price +
+            "</small><h3>" +
+            safe(s.v.name) +
+            "</h3><p>" +
+            safe(s.v.sport) +
+            " · " +
+            safe(s.v.area) +
+            "</p>" +
+            btn("Reserve", "hub.reserve(" + i + ")", "chip active") +
+            btn("Replace", "hub.pick(" + i + ")") +
+            btn("Remove", "hub.remove(" + i + ")") +
+            "</article>",
+        )
+        .join("") +
+      btn("＋ Add stop", "hub.pick(-1)");
+  }
+  function reserve(i) {
+    const s = routes[chosen][i];
+    mobileChange(
+      "book",
+      s.id,
+      planData.date,
+      s.hour,
+      s.price,
+      listings.indexOf(s.v),
+    );
+  }
+  function choose(i) {
+    chosen = i;
+    draw();
+  }
+  function remove(i) {
+    routes[chosen].splice(i, 1);
+    draw();
+  }
+  function pick(i) {
+    popup(
+      "<h2>Available stops</h2>" +
+        (slots
+          .map((s, j) =>
+            (routes[chosen] || []).some(
+              (x, k) => k !== i && x.hour === s.hour,
+            ) || routes[chosen]?.[i] === s
+              ? ""
+              : btn(
+                  s.hour +
+                    ":00 · " +
+                    safe(s.v.name) +
+                    " · " +
+                    safe(s.v.sport) +
+                    " · ₹" +
+                    s.price,
+                  "hub.change(" + i + "," + j + ")",
+                  "chip wideBtn",
+                ),
+          )
+          .join("") || "No other open slots in this window."),
+    );
+  }
+  function change(i, j) {
+    const r = (routes[chosen] ??= []);
+    r[i < 0 ? r.length : i] = slots[j];
+    r.sort((a, b) => a.hour - b.hour);
+    dlg.close();
+    draw();
+  }
+  function community() {
+    root.innerHTML =
+      row("Community", btn("＋ Host", "hub.host()", "chip active")) +
+      '<p>Respect other players. Meet in public places and never send advance payments to hosts.</p><form class="pair" oninput="hub.games()">' +
+      field("Sport or area", "q", "", 'type="search"') +
+      field("Date", "date", "", 'type="date"') +
+      field("From hour", "hour", "", 'type="number" min="0" max="23"') +
+      field("Max ₹", "cost", "", 'type="number" min="0"') +
+      select("Level", "skill", [
+        "All",
+        "Beginner",
+        "Intermediate",
+        "Advanced",
+      ]) +
+      select("Show", "show", ["All games", "Open spots", "My games"]) +
+      '</form><section id="results"></section>';
+    games();
+  }
+  function games() {
+    const f = Object.fromEntries(new FormData(root.querySelector("form")));
+    $("#results").innerHTML =
+      state.games
+        .map((g, i) => {
+          if (
+            ![g.sport, g.area, g.place]
+              .join(" ")
+              .toLowerCase()
+              .includes(f.q.toLowerCase()) ||
+            (f.date && g.date !== f.date) ||
+            (f.hour && g.hour < +f.hour) ||
+            (f.cost && g.cost > +f.cost) ||
+            (f.skill !== "All" && g.skill !== f.skill && g.skill !== "All") ||
+            (f.show === "Open spots" && g.count >= g.limit) ||
+            (f.show === "My games" && !g.status)
+          )
+            return "";
+          const act = (name, action, k = -1) =>
+            btn(name, "hub.act(" + i + ",'" + action + "'," + k + ")");
+          return (
+            '<article class="panel"><small>' +
+            safe(g.date) +
+            " · " +
+            g.hour +
+            ":00 IST · " +
+            safe(g.skill) +
+            "</small><h2>" +
+            safe(g.sport) +
+            "</h2><p>" +
+            safe(g.place) +
+            " · " +
+            safe(g.area) +
+            "<br>Hosted by @" +
+            safe(g.author) +
+            " · " +
+            g.count +
+            "/" +
+            g.limit +
+            " players · " +
+            safe(g.access) +
+            "<br>" +
+            (g.cost ? "₹" + g.cost + " each · settle in person" : "Free") +
+            "</p><p>" +
+            safe(g.rules) +
+            "</p>" +
+            (g.status === "Host"
+              ? btn("Edit", "hub.host(" + i + ")") +
+                btn("Invite", "hub.share(" + i + ")") +
+                act("Cancel game", "cancel") +
+                g.requests
+                  .map(
+                    (m, k) =>
+                      "<p>@" +
+                      safe(m.name) +
+                      (m.accepted
+                        ? " · Joined"
+                        : act("Approve", "approve", k)) +
+                      act(m.accepted ? "Remove" : "Reject", "reject", k) +
+                      "</p>",
+                  )
+                  .join("")
+              : (g.status
+                  ? act(g.status + " · Leave", "leave")
+                  : g.count >= g.limit
+                    ? "Full"
+                    : act(
+                        g.access === "Approval"
+                          ? "Request to join"
+                          : "Join game",
+                        "join",
+                      )) +
+                act("Report", "report") +
+                act("Block host", "block")) +
+            "</article>"
+          );
+        })
+        .join("") || "<p>No games found. Host the first one in your area.</p>";
+  }
+  function host(i = -1) {
+    const g = state.games[i] || {};
+    popup(
+      "<h2>" +
+        (g.id ? "Edit" : "Host") +
+        ' a game</h2><p>Reserve listed venues first. Hosting does not book a court.</p><form onsubmit="event.preventDefault();hub.publish(this,' +
+        i +
+        ')">' +
+        field(
+          "Sport or activity",
+          "sport",
+          g.sport,
+          'required maxlength="80"',
+        ) +
+        field("Venue name", "place", g.place, "required") +
+        field("Area", "area", g.area || prefs.area, "required") +
+        '<div class="pair">' +
+        timing(g) +
+        field(
+          "Players incl. you",
+          "limit",
+          g.limit || 4,
+          'type="number" required min="2" max="100"',
+        ) +
+        field(
+          "₹ each · in person",
+          "cost",
+          g.cost || 0,
+          'type="number" required min="0"',
+        ) +
+        select(
+          "Level",
+          "skill",
+          ["All", "Beginner", "Intermediate", "Advanced"],
+          g.skill,
+        ) +
+        select("Access", "access", ["Open", "Approval", "Invite"], g.access) +
+        "</div>" +
+        field("Description and rules", "rules", g.rules, 'maxlength="500"') +
+        submit("Save game") +
+        "</form>",
+    );
+  }
+  function share(i) {
+    popup(
+      '<h2>Invite players</h2><input readonly onclick="this.select()" value="' +
+        location.origin +
+        "/mobile.html?invite=" +
+        state.games[i].invite +
+        '"><p>Select and copy this private link.</p>',
+    );
+  }
+  async function publish(form, i) {
+    form.querySelector("button").disabled = true;
+    await mutate({
+      ...Object.fromEntries(new FormData(form)),
+      action: "host",
+      id: state.games[i]?.id,
+    });
+    form.querySelector("button").disabled = false;
+  }
+  async function act(i, action, k) {
+    const g = state.games[i];
+    const reason = action === "report" ? prompt("What happened?") : "";
+    if (action === "report" && !reason) return;
+    if (
+      ["cancel", "block", "reject", "leave"].includes(action) &&
+      !confirm("Confirm " + action + "?")
+    )
+      return;
+    await mutate({
+      action,
+      id: g.id,
+      key: g.requests?.[k]?.key,
+      reason,
+      invite,
+    });
+  }
+  async function mutate(data) {
+    const k = generation;
+    try {
+      await api(data);
+      if (k !== generation) return;
+      dlg.close();
+      if (data.action === "report") alert("Report submitted");
+      mobileTab(7);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  async function open(i) {
+    const k = generation;
+    root.innerHTML = "<p>Loading…</p>";
+    try {
+      const [data] = await Promise.all([mobileApi("?view=directory"), read()]);
+      if (k !== generation) return;
+      listings = data;
+      header(i);
+      [planner, personal, community, experiences][i - 5]();
+      paint();
+    } catch (e) {
+      if (k === generation)
+        root.innerHTML =
+          "<p>" +
+          safe(e.message) +
+          "</p>" +
+          btn("Retry", "mobileTab(" + i + ")");
+    }
+  }
+  function within(info, pos, km) {
+    if (!info?.lat || !info.lng) return false;
+    const rad = Math.PI / 180;
+    const a =
+      Math.sin(((info.lat - pos.latitude) * rad) / 2) ** 2 +
+      Math.cos(info.lat * rad) *
+        Math.cos(pos.latitude * rad) *
+        Math.sin(((info.lng - pos.longitude) * rad) / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a)) <= km;
+  }
+  function details(v) {
+    const info = v.info || {};
+    return (
+      "<p>" +
+      [
+        info.setting,
+        info.capacity ? "Up to " + info.capacity + " players" : "",
+        info.facilities ? "Facilities · " + info.facilities : "",
+        info.rules ? "Rules · " + info.rules : "",
+        "Cancellation · " +
+          (info.policy ||
+            "Contact venue for terms. Paid refunds require support."),
+      ]
+        .filter(Boolean)
+        .map(safe)
+        .join("<br>") +
+      "</p>"
+    );
+  }
+  function next(v) {
+    return rank(v).next
+      ? "Next · " + safe(rank(v).next.slice(0, 16)) + " IST"
+      : loaded
+        ? "No open slots"
+        : "Check availability";
+  }
+  async function history(owner) {
+    try {
+      const past = await mobileApi(
+        "?view=calendar&mode=" + (owner ? "pastOwner" : "history"),
+      );
+      popup(
+        "<h2>Booking history</h2>" +
+          (past
+            .map(
+              (b) =>
+                "<p>" +
+                safe(b.name) +
+                " · " +
+                b.day +
+                " " +
+                b.hour +
+                ":00 IST<br>₹" +
+                b.amount +
+                " · " +
+                (b.paid ? "Paid" : "Payment unverified") +
+                (owner ? " · @" + safe(b.guest) : "") +
+                "</p>",
+            )
+            .join("") || "No past reservations."),
+      );
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  return {
+    support,
+    manage,
+    details,
+    history,
+    next,
+    initial,
+    header,
+    open,
+    home,
+    profile,
+    settings,
+    preferences,
+    area,
+    title,
+    news,
+    reports,
+    resolve,
+    filter,
+    visit,
+    extras,
+    dismiss,
+    topic,
+    category,
+    results,
+    build,
+    choose,
+    pick,
+    remove,
+    change,
+    reserve,
+    games,
+    host,
+    share,
+    publish,
+    act,
+  };
+})();

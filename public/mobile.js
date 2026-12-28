@@ -8,7 +8,7 @@ if(ownerLogin){
  document.querySelector('#partnerEntry').href='/mobile.html'
  document.querySelector('#partnerEntry').textContent='Back to player login'
 }
-const tabsForApp=ownerLogin?[3,2,4]:[0,1,2,4]
+const tabsForApp=ownerLogin?[3,2,4]:[0,5,6,7,8]
 let mobileSaved=false, mobileIndex=0, generation=0, refreshTimer
 window.slotzoBack=()=>{
  const dialog=document.querySelector('dialog[open]')
@@ -35,19 +35,23 @@ document.addEventListener('visibilitychange',checkInterface)
 function mobileTab(i){
  const restored=sessionStorage.getItem('resumeTab'+location.pathname+location.search)
  sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
- if(restored&&/^[0-4]$/.test(restored))i=Number(restored)
- if(!tabsForApp.includes(i))i=tabsForApp[0]
+ if(restored&&/^[0-8]$/.test(restored))i=Number(restored)
+ if(!tabsForApp.includes(i)&&![2,4].includes(i))i=tabsForApp[0]
  mobileIndex=i
  clearTimeout(refreshTimer)
  generation++
  root.scrollTop=0
  document.querySelector('nav').innerHTML=tabsForApp.map(n=>btn(icon(['house','map','calendar-days','store','user-round'][n])+['Home','Venues','Bookings','My venues','Profile'][n],'mobileTab('+n+')',n===i?'active':'')).join('')
  root.innerHTML=''
+ if(!ownerLogin){
+   hub.header(i)
+   if(i>=5)return hub.open(i)
+ }
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(ownerLogin)
  if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
- if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink())
+ if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink()+(ownerLogin?'':hub.profile()))
  paint()
 }
 function partnerLink(){
@@ -61,8 +65,14 @@ async function mobileHome(){
   if(key!==generation)return
   listings=data
   db.savedListings??=[]
-  root.querySelector('input').oninput=mobileFeed
-  mobileFeed()
+  let searchTimer
+  root.querySelector('input').oninput=e=>{
+    mobileFeed()
+    clearTimeout(searchTimer)
+    if(e.target.value.trim()){db.lastSearch=e.target.value.trim().toLowerCase().slice(0,80);save()}
+    if(e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
+  }
+  hub.home()
  }catch(e){if(key===generation)root.innerHTML='<p>Could not load venues.</p>'+btn('Retry','mobileTab(0)','cta')}
 }
 function saveListed(i){
@@ -70,22 +80,23 @@ function saveListed(i){
  mobileFeed()
 }
 function mobileFeed(){
- const term=root.querySelector('input').value.toLowerCase().trim()
+ const term=root.querySelector('input').value.toLowerCase().trim(),area=hub.area()
  let items=listings.map((v,i)=>{
   const liked=db.savedListings.includes(v.id)
-  if((mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
-  return `<article class="card">${venueGallery(v,i,true)}<button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${safe(v.sport)} · ${safe(v.area)}<br>${safe(v.hours)}</p><div class="row">₹${v.price} / hr <small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
+  if(!v.area.toLowerCase().includes(area)||(mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
+  return `<article class="card">${venueGallery(v,i,true)}<button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${safe(v.sport)} · ${safe(v.area)}<br>${safe(v.hours)}<br>${hub.next(v)}</p><div class="row">₹${v.price} / hr <small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
  }).join('')
- if(!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
+ if('rr nagar'.includes(area)&&!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
   items+='<article class="card"><button onclick="details(10)">'+pic('paint')+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
  }
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':'Venues in Bengaluru',btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>No matching venues.</p>')+'</div>'
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>No matching venues.</p>')+'</div>'
+ hub.extras(term,mobileSaved)
  paint()
 }
 async function mobileApi(path,data){
  const response=await fetch('/api/venues'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)}:{cache:'no-store'})
  if(response.status===401)location.reload()
- if(!response.ok&&path==='?view=payment')throw Error((await response.json()).error||'Could not verify checkout. Check Bookings before retrying.')
+ if(!response.ok&&(path==='?view=payment'||path==='?view=hub'))throw Error((await response.json()).error||'Could not verify checkout. Check Bookings before retrying.')
  if(!response.ok)throw Error(response.status===409?'Slot changed or unavailable. Refresh and try again.':'Could not load or update venues. Please retry.')
  return response.json()
 }
@@ -114,7 +125,7 @@ function watchMobile(path,draw){
 }
 async function mobileBookings(owner){
  const key=++generation
- root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
+ root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
  const {mode}=await mobileApi('?view=payment').catch(()=>({}))
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
@@ -149,7 +160,8 @@ async function checkout(action,venue,date,hour){
 function mobileSchedule(index,date=day()){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
- root.innerHTML=venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p><label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">Loading…</div>'
+ if(!owner)hub.visit(v.id)
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">Loading…</div>'
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  if(owner)root.querySelector('#openHour').onclick=()=>mobileChange('open',v.id,date,+root.querySelector('select').value,v.price,index)
  watchMobile('venue='+v.id+'&day='+date,rows=>rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join(''))

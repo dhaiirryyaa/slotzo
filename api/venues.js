@@ -1,9 +1,10 @@
+import {hub,initHub} from '../lib/hub.js'
 import {session,database} from '../lib/session.js'
 import {sameOrigin} from '../lib/security.js'
 import {initVenues,venues,readPhoto} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
 import {payment,paymentMode} from '../lib/payments.js'
-let ready
+let ready,hubReady
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
   if(!['POST','GET'].includes(req.method))return res.status(405).json({})
@@ -19,6 +20,11 @@ export default async function handler(req,res){
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
     await ready
+    if(req.query.view==='hub'){
+      await (hubReady??=initHub(query).catch(err=>{hubReady=null;throw err}))
+      const [status,result]=await sql.begin(tx=>hub((q,args=[])=>tx.unsafe(q,args),user,req.method,req.method==='GET'?req.query:req.body||{}))
+      return res.status(status).json(result)
+    }
     if(photo){
       const file=await readPhoto(query,owner||null,req.query.venue,req.query.photo)
       if(!file)return res.status(404).end()
@@ -29,6 +35,12 @@ export default async function handler(req,res){
       if(!paymentMode())return res.status(503).json({error:'Razorpay is not configured.'})
       const [code,result]=await sql.begin(tx=>payment((q,args)=>tx.unsafe(q,args),owner,req.body||{}))
       return res.status(code).json(result)
+    }
+    if(owner&&owner===process.env.SLOTZO_ADMIN_ID&&req.method==='POST'&&req.body?.adminEdit&&req.body?.id){
+      const [target]=await query('select owner from slotzo_private.venues where id::text=$1',[req.body.id])
+      if(!target)return res.status(404).json({})
+      const [status,data]=await venues(query,target.owner,'POST',req.body)
+      return res.status(status).json(data)
     }
     const [status,data]=req.query.view==='calendar'
       ?await calendar(query,user,req.method,req.method==='GET'?{...req.query,view:req.query.mode}:req.body||{})
