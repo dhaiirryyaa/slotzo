@@ -5,20 +5,32 @@ const hub = (() => {
     loaded = false;
   const api = (data) => mobileApi("?view=hub", data);
   let refreshed = 0,
-    directoryAt = 0,
+    revision = 0,
+    shownGames = [],
     pending;
-  const read = (reuse = false) => {
-    if (reuse && Date.now() - refreshed < 60000) return Promise.resolve();
-    if (!pending)
-      pending = fetchState().finally(() => {
-        pending = undefined;
+  const read = (reuse = false, ttl = 30000) => {
+    if (reuse && Date.now() - refreshed < ttl) return Promise.resolve();
+    if (!pending) {
+      const id = revision;
+      pending = fetchState(id).finally(() => {
+        if (id === revision) pending = undefined;
       });
+    }
     return pending;
   };
-  const fetchState = async () => {
+  function invalidate() {
+    revision++;
+    pending = undefined;
+    refreshed = 0;
+  }
+  function warm() {
+    read(true).catch(() => {});
+  }
+  const fetchState = async (id) => {
     const result = await mobileApi(
       "?view=hub&invite=" + encodeURIComponent(invite),
     );
+    if (id !== revision) return;
     state = result;
     if (result.settings) prefs = result.settings;
     loaded = true;
@@ -165,6 +177,7 @@ const hub = (() => {
         interests: f.getAll("interest"),
       };
       await api({ action: "prefs", ...p });
+      invalidate();
       prefs = p;
       db.theme = form.elements.theme.selectedIndex;
       save();
@@ -233,8 +246,10 @@ const hub = (() => {
         ? Object.fromEntries(new FormData(form))
         : { id: (action === "unpublish" ? listings : state.campaigns)[i].id };
       await api({ action, ...data });
+      invalidate();
       await read();
-      listings = await mobileApi("?view=directory");
+      directoryData.clear();
+      listings = await directoryData.get();
       reports();
     } catch (e) {
       alert(e.message);
@@ -395,10 +410,10 @@ const hub = (() => {
         dot.setAttribute("aria-pressed", String(i === current)),
       );
     };
-    directoryAt = Date.now();
     mobileFeed();
+    if (loaded && Date.now() - refreshed < 30000) return;
     try {
-      await read();
+      await read(true);
       if (k === generation) {
         header(0);
         mobileFeed();
@@ -576,6 +591,9 @@ const hub = (() => {
       mobileTab(8);
       return;
     }
+    root
+      .querySelectorAll(".rail button")
+      .forEach((el, j) => el.classList.toggle("active", j === i));
     $("#results").innerHTML = cards(
       listings.filter(
         (v) => local(v) && v.sport === t && !db.hidden.includes(v.id),
@@ -774,7 +792,11 @@ const hub = (() => {
           )
         ).coords;
       }
-      const data = await api({ ...p, action: "plan" });
+      const [data, venuesNow] = await Promise.all([
+        api({ ...p, action: "plan" }),
+        directoryData.get(),
+      ]);
+      if (k === generation) listings = venuesNow;
       if (k !== generation) return;
       planData = p;
       planPosition = position;
@@ -973,6 +995,7 @@ const hub = (() => {
     draw();
   }
   function community() {
+    shownGames = state.games;
     root.innerHTML =
       feature(
         "Community",
@@ -1010,7 +1033,7 @@ const hub = (() => {
     ].filter(Boolean).length;
     $("#filterCount").textContent = count ? " · " + count + " active" : "";
     $("#results").innerHTML =
-      state.games
+      shownGames
         .map((g, i) => {
           if (
             ![g.sport, g.area, g.place]
@@ -1098,7 +1121,7 @@ const hub = (() => {
         "</div>";
   }
   function host(i = -1) {
-    const g = state.games[i] || {};
+    const g = shownGames[i] || {};
     popup(
       "<h2>" +
         (g.id ? "Edit" : "Host") +
@@ -1145,7 +1168,7 @@ const hub = (() => {
       '<h2>Invite players</h2><input readonly onclick="this.select()" value="' +
         location.origin +
         "/mobile.html?invite=" +
-        state.games[i].invite +
+        shownGames[i].invite +
         '"><p>Select and copy this private link.</p>',
     );
   }
@@ -1154,12 +1177,12 @@ const hub = (() => {
     await mutate({
       ...Object.fromEntries(new FormData(form)),
       action: "host",
-      id: state.games[i]?.id,
+      id: shownGames[i]?.id,
     });
     form.querySelector("button").disabled = false;
   }
   async function act(i, action, k) {
-    const g = state.games[i];
+    const g = shownGames[i];
     const reason = action === "report" ? prompt("What happened?") : "";
     if (action === "report" && !reason) return;
     if (
@@ -1179,6 +1202,7 @@ const hub = (() => {
     const k = generation;
     try {
       await api(data);
+      invalidate();
       if (k !== generation) return;
       dlg.close();
       if (data.action === "report") alert("Report submitted");
@@ -1189,29 +1213,82 @@ const hub = (() => {
   }
   async function open(i) {
     const k = generation;
-    root.innerHTML = "<p>Loading…</p>";
+    // Planning can start before the directory arrives. The plan query
+    // still rechecks current prices and inventory when submitted.
+    if (i === 5) {
+      planner();
+      paint();
+      const form = root.querySelector(".planning");
+      const area = form.elements.area;
+      const previousArea = area.value;
+      const previousPrefs = prefs;
+      read(true)
+        .then(() => {
+          if (k !== generation || !form.isConnected) return;
+          if (previousPrefs !== prefs) header(i);
+          if (
+            !planData &&
+            area.value === previousArea &&
+            document.activeElement !== area
+          )
+            area.value = prefs.area;
+        })
+        .catch(() => {});
+      directoryData.get().catch(() => {});
+      return;
+    }
+    const cached = directoryData.peek();
+    if (cached) listings = cached;
+    if (i === 7) community();
+    if (i === 8) experiences();
+    if (i === 6) {
+      personal();
+      if (!cached) $("#results").innerHTML = "<p>Finding recommendations…</p>";
+    }
+    if (i === 7 && !loaded) $("#results").innerHTML = "<p>Finding games…</p>";
+    if (i === 8 && !cached)
+      $("#results").innerHTML = "<p>Finding activities…</p>";
+    if (i === 7) paint();
+    const previous = state;
     try {
-      const [data] = await Promise.all([
-        Date.now() - directoryAt < 60000
-          ? listings
-          : mobileApi("?view=directory").then((rows) => {
-              if (k === generation) directoryAt = Date.now();
-              return rows;
-            }),
-        read(i !== 7),
+      const [rows] = await Promise.all([
+        i === 7 ? null : directoryData.get(),
+        read(true, i === 7 ? 5000 : 30000),
       ]);
       if (k !== generation) return;
-      listings = data;
-      header(i);
-      [planner, personal, community, experiences][i - 5]();
-      paint();
+      if (previous !== state) header(i);
+      if (i === 7) {
+        if (previous !== state) {
+          const redraw = () => {
+            if (k !== generation) return;
+            shownGames = state.games;
+            games();
+            paint();
+          };
+          if (dlg.open) dlg.addEventListener("close", redraw, { once: true });
+          else redraw();
+        }
+        return;
+      }
+      if (cached === rows && previous === state) return;
+      if (i === 8) {
+        listings = rows;
+        results(root.querySelector("input").value);
+      } else if (!cached || !root.querySelector(".rail .active")) {
+        listings = rows;
+        personal();
+      }
     } catch (e) {
-      if (k === generation)
-        root.innerHTML =
-          "<p>" +
-          safe(e.message) +
-          "</p>" +
-          btn("Retry", "mobileTab(" + i + ")");
+      if (k !== generation) return;
+      const msg =
+        "<p>" + safe(e.message) + "</p>" + btn("Retry", "mobileTab(" + i + ")");
+      if ((i === 7 && !loaded) || (i !== 7 && !cached))
+        $("#results").innerHTML = msg;
+      else
+        root.insertAdjacentHTML(
+          "afterbegin",
+          "<small>Showing last available data.</small>",
+        );
     }
   }
   function within(info, pos, km) {
@@ -1375,6 +1452,8 @@ const hub = (() => {
     next,
     initial,
     header,
+    warm,
+    invalidate,
     open,
     home,
     profile,

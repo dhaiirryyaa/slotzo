@@ -55,6 +55,31 @@ async function checkInterface(){
 }
 setInterval(checkInterface,60000)
 document.addEventListener('visibilitychange',checkInterface)
+// Only cache discovery data for this document. Booking, payment and calendar
+// requests always go to the server. Replacing an entry detaches old requests.
+function tabResource(path,ttl){
+ let current={}
+ function get(){
+   const entry=current
+   if(entry.rows && Date.now()-entry.time<ttl)return Promise.resolve(entry.rows)
+   if(!entry.pending)entry.pending=mobileApi(path).then(rows=>{
+     entry.rows=rows
+     entry.time=Date.now()
+     return rows
+   }).finally(()=>{entry.pending=null})
+   return entry.pending
+ }
+ return {get,peek:()=>current.rows,clear:()=>{current={}}}
+}
+const directoryData=tabResource('?view=directory',30000)
+const ownerData=tabResource('',30000)
+const analyticsData=tabResource('?view=analytics',4500)
+function resetListings(){
+ ownerData.clear()
+ analyticsData.clear()
+ directoryData.clear()
+ hub.invalidate()
+}
 function mobileTab(i){
  const restored=sessionStorage.getItem('resumeTab'+location.pathname+location.search)
  sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
@@ -87,7 +112,8 @@ async function mobileHome(){
  const key=generation
  root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'+partnerLink()
  try{
-  const data=await mobileApi('?view=directory')
+  hub.warm()
+  const data=directoryData.peek()||await directoryData.get()
   if(key!==generation)return
   listings=data
   db.savedListings??=[]
@@ -99,6 +125,11 @@ async function mobileHome(){
     if(e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
   }
   hub.home()
+  directoryData.get().then(rows=>{
+    if(key!==generation||rows===data)return
+    listings=rows
+    mobileFeed()
+  }).catch(()=>{})
  }catch(e){if(key===generation)root.innerHTML='<p>Could not load venues.</p>'+btn('Retry','mobileTab(0)','cta')}
 }
 function saveListed(i){
@@ -141,21 +172,27 @@ async function mobileDirectory(owner){
    paint()
  }
  try{
-  const data=await mobileApi(owner?'':'?view=directory')
+  const data=owner?(ownerData.peek()||await ownerData.get()):await directoryData.get()
   if(key!==generation||!root.querySelector('section'))return
   listings=data
   if(owner&&data.length&&!player.partner){activatePartner();mobileTab(3);return}
   root.querySelector('section').className='grid'
   if(owner){
-   root.querySelector('section').innerHTML=data.map((v,i)=>`<article class="card courtCard"><span class="sportBadge ${v.published?'published':''}">${v.published?'Published':'Draft'}</span>${venueGallery(v,i)}<div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${safe(v.sport)} · ₹${v.price} / hour</p><div class="listingButtons">${btn(icon('calendar-days')+' Manage slots','mobileSchedule('+i+')','chip active')}${btn(icon('pencil')+' Edit listing','editVenue('+i+')')}</div></div></article>`).join('')||'<p>Save your first listing to open your partner dashboard.</p>'
-   paint()
+   const section=root.querySelector('section')
+   const show=rows=>{listings=rows;section.innerHTML=rows.map((v,i)=>`<article class="card courtCard"><span class="sportBadge ${v.published?'published':''}">${v.published?'Published':'Draft'}</span>${venueGallery(v,i)}<div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${safe(v.sport)} · ₹${v.price} / hour</p><div class="listingButtons">${btn(icon('calendar-days')+' Manage slots','mobileSchedule('+i+')','chip active')}${btn(icon('pencil')+' Edit listing','editVenue('+i+')')}</div></div></article>`).join('')||'<p>Save your first listing to open your partner dashboard.</p>'
+   paint()}
+   show(data)
+   ownerData.get().then(rows=>{
+     if(rows!==data&&key===generation&&section.isConnected)show(rows)
+   }).catch(()=>{})
+   if(player.partner)analyticsData.get().catch(()=>{})
    return
   }
   root.querySelector('section').innerHTML=data.map((v,i)=>'<article class="panel">'+venueGallery(v,i)+'<h3>'+safe(v.name)+'</h3><p>'+safe(v.sport)+' · '+safe(v.area)+'<br>₹'+v.price+' / hour '+(owner?(v.published?'· Published':'· Draft'):'')+'</p>'+btn(owner?'Manage slots':'See availability','mobileSchedule('+i+')','cta')+(owner?btn('Edit listing','editVenue('+i+')','chip wideBtn'):'')+'</article>').join('')||'<p>No venues yet.</p>'
  }catch(e){if(key===generation)root.innerHTML=safe(e.message)}
 }
 function partnerAnalytics(){
- root.innerHTML=row('Analytics',btn('Refresh','mobileTab(9)'))+
+ root.innerHTML=row('Analytics',btn('Refresh','analyticsData.clear();mobileTab(9)'))+
    '<p>All your listings · Updates every 5 seconds</p><div id="stream">Loading analytics…</div>'
  watchMobile('analytics',rows=>{
    if(!rows.length)return '<p>No listings yet.</p>'
@@ -172,10 +209,11 @@ function partnerAnalytics(){
 function watchMobile(path,draw){
  const key=++generation
  clearTimeout(refreshTimer)
+ if(path==='analytics'&&analyticsData.peek())root.querySelector('#stream').innerHTML=draw(analyticsData.peek())
  async function update(){
   if(key!==generation)return
   if(!document.hidden)try{
-   const data=await mobileApi(path==='analytics'?'?view=analytics':'?view=calendar&'+path)
+   const data=await (path==='analytics'?analyticsData.get():mobileApi('?view=calendar&'+path))
    if(key===generation)root.querySelector('#stream').innerHTML=draw(data)||'<p>Nothing scheduled yet.</p>'
   }catch(e){if(key===generation)root.querySelector('#stream').textContent=e.message}
   if(key===generation)refreshTimer=setTimeout(update,5000)
@@ -185,7 +223,7 @@ function watchMobile(path,draw){
 async function mobileBookings(owner){
  const key=++generation
  root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
- const {mode}=await mobileApi('?view=payment').catch(()=>({}))
+ const {mode}=owner?{}:await mobileApi('?view=payment').catch(()=>({}))
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
@@ -229,7 +267,7 @@ async function mobileChange(action,venue,date,hour,price,index){
  if(!future(date,String(hour).padStart(2,'0')+':00'))return alert('Choose a future hour.')
  if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'+(action==='book'?' ₹'+price+' · Unpaid. Your username will be shared with the owner.':'')))return
  const key=generation
- try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price})}catch(e){alert(e.message);return}
+ try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price});analyticsData.clear();hub.invalidate()}catch(e){alert(e.message);return}
  if(key===generation){
   if(action==='book'||action==='cancel')mobileTab(2)
   else mobileSchedule(index,date)
