@@ -5,6 +5,7 @@ const covers=[6,2,3,7,4,5,8,9,7,1]
 const escapeText=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let listings=[]
 function layout(content){
+ if(document.body.dataset.mobile){root.innerHTML=content;return}
  root.innerHTML=`<div class="bar" style="flex-wrap:wrap;margin-top:0">
  <a href="/" class="wordmark" style="text-decoration:none"><img width="36" src="court.svg" alt="">SlotZo<span>.</span></a>
  <div class="actions"><a href="${ownerMode?'venues':'owners'}.html">${ownerMode?'View directory':'List your venue'}</a>
@@ -17,6 +18,7 @@ async function request(data){
  return response.json()
 }
 async function dashboard(){
+ if(document.body.dataset.mobile)return mobileTab(3)
  layout('<p>Loading venues…</p>')
  try{listings=await request()}catch{
   layout('<p>Could not load venues.</p><button class="cta" onclick="dashboard()">Retry</button>');return
@@ -29,10 +31,10 @@ async function dashboard(){
  ${ownerMode?'<p>Signed in as @'+escapeText(window.player.username)+'</p>':'<p>Listings are submitted by owners and are unverified. Confirm details before visiting.</p>'}
  <div class="search"><input type="search" aria-label="Search listings" placeholder="Search venue, area or sport"></div>
  <div class="listingGrid"></div>`)
- root.querySelector('input').oninput=e=>cards(e.target.value)
- cards('')
+ root.querySelector('input').oninput=e=>listingCards(e.target.value)
+ listingCards('')
 }
-function cards(term){
+function listingCards(term){
  const grid=root.querySelector('.listingGrid')
  grid.innerHTML=listings.map((v,i)=>{
   if(![v.name,v.area,v.sport].join(' ').toLowerCase().includes(term.trim().toLowerCase()))return ''
@@ -122,4 +124,4 @@ function chooseHours(field){
  }
  dialog.showModal()
 }
-dashboard()
+if(!document.body.dataset.mobile)dashboard()

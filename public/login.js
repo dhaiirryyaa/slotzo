@@ -14,14 +14,14 @@ function enterSite(player){
  window.player=player
  form.reset()
  const script=document.createElement('script')
- script.src=document.body.dataset.owner?'/venues.js':'/app.js'
+ script.src=document.body.dataset.mobile?'/app.js':document.body.dataset.owner?'/venues.js':'/app.js'
  script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked')}
  script.onerror=()=>noticeBox.textContent='Could not load the site. Refresh to retry.'
  document.body.append(script)
 }
 async function signOut(button){
  button.disabled=true
- try{await authRequest({action:'logout'});location.replace(document.body.dataset.owner?'/owners.html':'/')}
+ try{await authRequest({action:'logout'});location.replace(document.body.dataset.mobile?'/mobile.html':document.body.dataset.owner?'/owners.html':'/')}
  catch{button.disabled=false;button.textContent='Retry sign out'}
 }
 form.querySelector('#reveal').onclick=e=>{

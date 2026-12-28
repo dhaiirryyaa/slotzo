@@ -1,0 +1,35 @@
+body{background:radial-gradient(ellipse at 20% 0,#dbeedc,transparent 50%),#e3e9f2;min-height:100dvh;display:grid;place-items:center}
+.phone{width:min(410px,100vw);height:min(880px,96dvh);border:7px solid #101829;border-radius:42px;overflow:hidden;display:flex;flex-direction:column;background:#f6f8ff;box-shadow:0 22px 70px #15213e38}
+.phone .appTop{position:static;background:white;color:#101829;flex:none;padding:12px 18px}
+#city{background:#e7fac9;color:#101829;padding:7px 12px;font-size:13px}
+#entry,main{overflow-y:auto;padding:16px;scrollbar-width:thin}
+.phone #entry{display:block;background:transparent;min-height:0}
+.phone .pitch,.phone .hero{display:flex;align-items:center;min-height:162px;border-radius:24px;padding:18px;font-size:30px;background:linear-gradient(90deg,#07141cf5,#07141c33),url(6.jpg) center/cover}
+.phone .access{display:block;background:transparent;margin:0;padding:14px 0}
+.phone #login h1{font-size:26px;margin:0 0 14px}
+#introLogin,.locked nav,.locked main{display:none}
+.phone #login input,.phone .chip:not(.active),.phone .panel{background:white}
+.phone #login label{margin:10px 0}
+.phone #login .enter,.phone #login #roleSwitch{padding:14px;border-radius:17px;width:100%}
+.phone #login #roleSwitch{background:white;margin-top:14px}
+main{flex:1}
+.phone nav{position:static;display:flex;flex:none;padding:5px;margin:4px 10px 10px;width:auto;background:white;border-radius:28px;box-shadow:0 5px 24px #10182919;gap:0}
+.locked .phone nav{display:none}
+.phone nav button{display:flex;flex-direction:column;flex:1;padding:9px 0;gap:3px;font-size:clamp(9px,2.7vw,11px);color:#101829;border-radius:21px}
+.phone .sports{display:flex;overflow:auto;padding:3px 0;gap:9px;scrollbar-width:thin}
+.phone .sports button{min-width:94px;font-size:12px;padding:10px 2px}
+.phone .sports img{width:43px;height:43px}
+.phone .grid{grid-template-columns:1fr;gap:14px}
+.phone .bar{margin:16px 0 10px}
+.phone h2{font-size:22px}
+.phone .card{border-radius:21px;background:white}
+.phone .info{padding:16px}
+.phone .photo{height:155px}
+.phone .cta,.phone .wideBtn{width:100%;margin:6px 0;padding:14px;border-radius:17px}
+.phone .search{border-radius:26px;height:52px;margin:0 0 10px}
+.phone .panel{padding:16px;margin:10px 0}
+dialog{width:min(366px,94vw);padding:20px}
+.phone .hero{display:block;min-height:0;padding:40px 18px}
+.phone .hero h1{font-size:30px;margin:0}
+.phone .hero:before{display:none}
+@media(max-width:480px){.phone{width:100vw;height:100dvh;border:0;border-radius:0}}
