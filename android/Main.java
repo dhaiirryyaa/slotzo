@@ -250,15 +250,44 @@ public class Main extends Activity {
    if(count==0)text("No upcoming slots on this date.",16,-1);
   });
  }
+ String verifier;
+ String hex(byte[] bytes){
+  StringBuilder value=new StringBuilder();
+  for(byte item:bytes)value.append(String.format(Locale.ROOT,"%02x",item));
+  return value.toString();
+ }
+ void googleLogin(){
+  try{
+   byte[] random=new byte[32];
+   new java.security.SecureRandom().nextBytes(random);
+   verifier=hex(random);
+   String challenge=hex(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("UTF-8")));
+   startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://slotzo.in/android-login.html#"+challenge)));
+  }catch(Exception e){verifier=null;toast("Open a browser to continue with Google.");}
+ }
+ protected void onNewIntent(android.content.Intent intent){
+  super.onNewIntent(intent);
+  android.net.Uri uri=intent.getData();
+  if(uri==null||!"slotzo".equals(uri.getScheme())||!"signin".equals(uri.getHost())||verifier==null||busy)return;
+  String code=uri.getQueryParameter("code");
+  if(code==null||!code.matches("[0-9a-f]{64}"))return;
+  String proof=verifier;verifier=null;
+  api("session","POST",json("action","mobileCode","code",code,"verifier",proof),this::signedIn);
+ }
+ void signedIn(String response)throws Exception{
+  verifier=null;account=new JSONObject(response).getString("account");
+  savedOnly=false;home("");if(ownerLogin)directory(true);
+ }
  void login(boolean create){
+  verifier=null;
   screen(ownerLogin?"SlotZo Owners":"SlotZo.",false);photo(6);text(ownerLogin?"Manage your venues and bookings":"Find your court. Play your game.",22,-1);
+  button("Continue with Google",this::googleLogin,false);
+  text("or use your username",14,0xffc0ccda);
   EditText name=field("Username",1),pass=field("Password · 8+ characters",129);
   button(create?"Create account":"Sign in",()->{
    String user=name.getText().toString().trim().toLowerCase(Locale.ROOT);
    if(!user.matches("[a-z0-9_]{3,24}")||pass.length()<8){toast("Use 3–24 letters, numbers or underscores and a password of at least 8 characters.");return;}
-   api("session","POST",json("action",create?"signup":"login","username",user,"password",pass.getText().toString()),s->{
-    account=new JSONObject(s).getString("account");savedOnly=false;home("");if(ownerLogin)directory(true);
-   });
+   api("session","POST",json("action",create?"signup":"login","username",user,"password",pass.getText().toString()),this::signedIn);
   },true);
   button(create?"Back to sign in":"Create a new account",()->login(!create),false);
   button(ownerLogin?"Player login":"Venue owner login",()->{ownerLogin=!ownerLogin;login(false);},false);
