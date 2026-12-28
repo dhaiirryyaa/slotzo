@@ -324,7 +324,7 @@ const hub = (() => {
     }
   }
   const banner = (tag, name, text, to, img) =>
-    '<button class="spot" style="background-image:linear-gradient(90deg,#071723f7,#07172344),url(' +
+    '<button class="spot" style="background-image:linear-gradient(90deg,#06181af7,#07172388 52%,#07172316),url(' +
     img +
     '.jpg)" onclick="mobileTab(' +
     to +
@@ -343,11 +343,11 @@ const hub = (() => {
         "afterend",
         '<div class="spots">' +
           banner(
-            "PLAN • BENGALURU",
-            "Make time to play",
+            "OUTING PLANNER",
+            "Make time<br>to play.",
             "Build a plan",
             5,
-            6,
+            8,
           ) +
           banner("COMMUNITY", "Find your team", "Join a game", 7, 2) +
           banner(
@@ -357,7 +357,22 @@ const hub = (() => {
             8,
             4,
           ) +
-          '</div><div class="choices rail">' +
+          '</div><div class="spotDots">' +
+          ["Plan", "Community", "Experiences"]
+            .map(
+              (label, i) =>
+                '<button aria-label="Show ' +
+                label +
+                ' banner" aria-pressed="' +
+                (i === 0) +
+                '" onclick="hub.slide(' +
+                i +
+                ')"></button>',
+            )
+            .join("") +
+          '</div><div class="sportBar">' +
+          row("Pick a sport", btn("View all", "hub.allSports()", "more")) +
+          '</div><div class="choices rail sportRail">' +
           [
             ...new Set([
               ...listings.map((v) => v.sport),
@@ -365,11 +380,21 @@ const hub = (() => {
               "Paintball",
             ]),
           ]
-            .map((s) => btn(safe(s), "hub.filter(this.textContent)"))
+            .map(sportTile)
             .join("") +
-          btn("All sports", "hub.filter('')") +
           "</div>",
       );
+    const slides = root.querySelector(".spots");
+    const dots = root.querySelectorAll(".spotDots button");
+    slides.onscroll = () => {
+      const current = Math.round(
+        slides.scrollLeft /
+          (slides.children[1].offsetLeft - slides.children[0].offsetLeft),
+      );
+      dots.forEach((dot, i) =>
+        dot.setAttribute("aria-pressed", String(i === current)),
+      );
+    };
     directoryAt = Date.now();
     mobileFeed();
     try {
@@ -380,9 +405,41 @@ const hub = (() => {
       }
     } catch {}
   }
+  function slide(i) {
+    const slides = root.querySelector(".spots");
+    slides.scrollTo({
+      left: slides.children[i].offsetLeft - slides.children[0].offsetLeft,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
+  function sportTile(name) {
+    const img = images[sports.indexOf(name)];
+    const art = img
+      ? '<img src="/icons/' + img + '.png" alt="">'
+      : icon(name === "Paintball" ? "crosshair" : "trophy");
+    return btn(
+      "<span>" + art + "</span>" + safe(name),
+      "hub.filter(this.textContent)",
+      "sportTile",
+    );
+  }
+  function allSports() {
+    popup(
+      '<h2>Pick a sport</h2><div class="sportMenu">' +
+        [...new Set([...listings.map((v) => v.sport), ...sports, "Paintball"])]
+          .map(sportTile)
+          .join("") +
+        "</div>" +
+        btn("All venues", "hub.filter('')", "cta"),
+    );
+  }
   function filter(t) {
+    if (dlg.open) dlg.close();
     mobileSaved = false;
-    root.querySelector("input").value = t;
+    const search = root.querySelector("input");
+    search.value = search.value === t ? "" : t;
     mobileFeed();
   }
   function visit(id) {
@@ -450,6 +507,13 @@ const hub = (() => {
     save();
     personal();
   }
+  function feature(title, symbol, action = "") {
+    return (
+      '<div class="featureHead">' +
+      row("<span>" + icon(symbol) + "</span>" + title, action) +
+      "</div>"
+    );
+  }
   function personal() {
     const score = (v) =>
       Number(!!rank(v).next) * 2 +
@@ -476,7 +540,7 @@ const hub = (() => {
       .filter((v) => local(v) && !db.hidden.includes(v.id))
       .sort((a, b) => score(b) - score(a) || a.price - b.price);
     root.innerHTML =
-      row("For You", btn("Edit interests", "hub.settings()")) +
+      feature("For You", "sparkles", btn("Edit interests", "hub.settings()")) +
       "<p>" +
       (prefs.personal
         ? "Based on interests, saves, recent searches, past reservations and open slots."
@@ -523,7 +587,7 @@ const hub = (() => {
   let categoryIndex = 4;
   function experiences() {
     root.innerHTML =
-      row("Experiences") +
+      feature("Experiences", "compass") +
       offers() +
       '<div class="search">' +
       icon("search") +
@@ -608,13 +672,13 @@ const hub = (() => {
       show
         .map(
           (i) =>
-            row(safe(categories[i])) +
+            (i === 4 && !q ? "" : row(safe(categories[i]))) +
             (i === 4
               ? (!q ? weekend() : "") +
                 cards(q === "activities" ? listings.filter(local) : list) +
                 ("paintball rr nagar".includes(q) && "rr nagar".includes(area())
                   ? '<article class="panel">' +
-                    pic("paint") +
+                    paintCover() +
                     "<h3>BattleGrid Paintball</h3><p>RR Nagar · Demo only</p>" +
                     btn("Preview", "details(10)") +
                     "</article>"
@@ -645,8 +709,8 @@ const hub = (() => {
   function planner() {
     const p = planData || {};
     root.innerHTML =
-      row("Plan") +
-      '<p>Build an itinerary from open one-hour slots in Bengaluru.</p><form class="panel" onsubmit="event.preventDefault();hub.build(this)"><div class="pair">' +
+      feature("Plan", "calendar-days") +
+      '<p>Build an itinerary from open one-hour slots in Bengaluru.</p><form class="panel planning" onsubmit="event.preventDefault();hub.build(this)"><div class="pair">' +
       field(
         "Budget ₹",
         "budget",
@@ -910,8 +974,16 @@ const hub = (() => {
   }
   function community() {
     root.innerHTML =
-      row("Community", btn("＋ Host", "hub.host()", "chip active")) +
-      '<p>Respect other players. Meet in public places and never send advance payments to hosts.</p><form class="pair" oninput="hub.games()">' +
+      feature(
+        "Community",
+        "users-round",
+        btn("＋ Host", "hub.host()", "chip active"),
+      ) +
+      '<p class="communityRule">' +
+      icon("shield-check") +
+      ' Meet in public places and never send advance payments to hosts.</p><details class="filters"><summary>' +
+      icon("sliders-horizontal") +
+      ' Filter games <span id="filterCount"></span></summary><form class="pair gameFilters" onsubmit="event.preventDefault()" oninput="hub.games()">' +
       field("Sport or area", "q", "", 'type="search"') +
       field("Date", "date", "", 'type="date"') +
       field("From hour", "hour", "", 'type="number" min="0" max="23"') +
@@ -923,11 +995,20 @@ const hub = (() => {
         "Advanced",
       ]) +
       select("Show", "show", ["All games", "Open spots", "My games"]) +
-      '</form><section id="results"></section>';
+      '<button type="button" class="chip" onclick="this.form.reset();hub.games()">Reset filters</button><button type="button" class="chip active" onclick="this.closest(\'details\').open=false">Done</button></form></details><section id="results"></section>';
     games();
   }
   function games() {
     const f = Object.fromEntries(new FormData(root.querySelector("form")));
+    const count = [
+      f.q,
+      f.date,
+      f.hour,
+      f.cost,
+      f.skill !== "All",
+      f.show !== "All games",
+    ].filter(Boolean).length;
+    $("#filterCount").textContent = count ? " · " + count + " active" : "";
     $("#results").innerHTML =
       state.games
         .map((g, i) => {
@@ -1003,7 +1084,18 @@ const hub = (() => {
             "</article>"
           );
         })
-        .join("") || "<p>No games found. Host the first one in your area.</p>";
+        .join("") ||
+      '<div class="emptyGame"><h3>' +
+        (count ? "No matching games" : "Start a game") +
+        "</h3><p>" +
+        (count
+          ? "Try a different date or reset the filters."
+          : "Choose a sport and time, then invite your team.") +
+        "</p>" +
+        (count
+          ? btn("Show all games", "mobileTab(7)")
+          : btn("Create a game", "hub.host()", "chip active")) +
+        "</div>";
   }
   function host(i = -1) {
     const g = state.games[i] || {};
@@ -1294,6 +1386,8 @@ const hub = (() => {
     reports,
     resolve,
     filter,
+    allSports,
+    slide,
     visit,
     extras,
     dismiss,

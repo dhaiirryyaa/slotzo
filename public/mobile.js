@@ -105,17 +105,23 @@ function saveListed(i){
  toggle('savedListings',listings[i].id)
  mobileFeed()
 }
+function paintCover(){
+ return '<span class="paintCover">'+icon('crosshair')+'<strong>Paintball</strong></span>'
+}
 function mobileFeed(){
  const term=root.querySelector('input').value.toLowerCase().trim(),area=hub.area()
+ root.querySelectorAll('.sportRail button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===term)))
+ const promos=root.querySelector('.spots')
+ if(promos)promos.hidden=!!term||mobileSaved
  let items=listings.map((v,i)=>{
   const liked=db.savedListings.includes(v.id)
   if(!v.area.toLowerCase().includes(area)||(mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
-  return `<article class="card">${venueGallery(v,i,true)}<button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${safe(v.sport)} · ${safe(v.area)}<br>${safe(v.hours)}<br>${hub.next(v)}</p><div class="row">₹${v.price} / hr <small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
+  return `<article class="card courtCard">${venueGallery(v,i,true)}<span class="sportBadge">${safe(v.sport)}</span><button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${icon('clock')}${safe(v.hours)}</p><small class="slotNote">${hub.next(v)}</small><div class="row"><span>₹${v.price} <small>/ hour</small></span><small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
  }).join('')
  if('rr nagar'.includes(area)&&!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
-  items+='<article class="card"><button onclick="details(10)">'+pic('paint')+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
+  items+='<article class="card"><button onclick="details(10)">'+paintCover()+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
  }
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>No matching venues.</p>')+'</div>'
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+btn('Change area','hub.settings()')+'</div>')+'</div>'
  hub.extras(term,mobileSaved)
  paint()
 }
@@ -129,12 +135,22 @@ async function mobileApi(path,data){
 async function mobileDirectory(owner){
  const key=generation
  root.innerHTML=(owner&&playerPath==='/mobile.html'?partnerLink():'')+'<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
+ if(owner&&player.partner){
+   root.innerHTML='<div class="listingTitle">'+row('My listings',btn(icon('plus')+' New venue','editVenue()','chip active'))+'</div>'+
+   '<button class="bookingBanner" onclick="mobileTab(2)">'+icon('calendar-days')+'<span>Upcoming bookings<small>View your reservation calendar</small></span>'+icon('arrow-up-right')+'</button><section class="grid">Loading venues…</section>'
+   paint()
+ }
  try{
   const data=await mobileApi(owner?'':'?view=directory')
   if(key!==generation||!root.querySelector('section'))return
   listings=data
   if(owner&&data.length&&!player.partner){activatePartner();mobileTab(3);return}
   root.querySelector('section').className='grid'
+  if(owner){
+   root.querySelector('section').innerHTML=data.map((v,i)=>`<article class="card courtCard"><span class="sportBadge ${v.published?'published':''}">${v.published?'Published':'Draft'}</span>${venueGallery(v,i)}<div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${safe(v.sport)} · ₹${v.price} / hour</p><div class="listingButtons">${btn(icon('calendar-days')+' Manage slots','mobileSchedule('+i+')','chip active')}${btn(icon('pencil')+' Edit listing','editVenue('+i+')')}</div></div></article>`).join('')||'<p>Save your first listing to open your partner dashboard.</p>'
+   paint()
+   return
+  }
   root.querySelector('section').innerHTML=data.map((v,i)=>'<article class="panel">'+venueGallery(v,i)+'<h3>'+safe(v.name)+'</h3><p>'+safe(v.sport)+' · '+safe(v.area)+'<br>₹'+v.price+' / hour '+(owner?(v.published?'· Published':'· Draft'):'')+'</p>'+btn(owner?'Manage slots':'See availability','mobileSchedule('+i+')','cta')+(owner?btn('Edit listing','editVenue('+i+')','chip wideBtn'):'')+'</article>').join('')||'<p>No venues yet.</p>'
  }catch(e){if(key===generation)root.innerHTML=safe(e.message)}
 }

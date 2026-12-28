@@ -221,8 +221,544 @@ body[data-mobile] > main {
 .phone .panel .gallery {
   margin-bottom: 12px;
 }
-.partnerStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,45%),1fr));gap:12px}
-.partnerStats>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
-.partnerStats>div:first-child{background:var(--lime);color:#101829}
-.partnerStats strong{display:block;font-size:clamp(22px,3vw,32px);margin-top:8px;overflow-wrap:anywhere}
-.partnerStats small{color:inherit}
+.partnerStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 45%), 1fr));
+  gap: 12px;
+}
+.partnerStats > div {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px;
+}
+.partnerStats > div:first-child {
+  background: var(--lime);
+  color: #101829;
+}
+.partnerStats strong {
+  display: block;
+  font-size: clamp(22px, 3vw, 32px);
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.partnerStats small {
+  color: inherit;
+}
+/* Player discovery and partner workspace */
+:root {
+  --lime: #bcf650;
+}
+.phone {
+  background: var(--bg);
+}
+.phone .appTop {
+  padding: 12px 16px;
+  background: var(--bg);
+  gap: 4px;
+}
+.phone .tools button:not(.locality),
+.tools button:last-child {
+  width: 34px;
+  height: 34px;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.tools .locality {
+  font-weight: 750;
+}
+.phone main {
+  padding-top: 6px;
+}
+.phone .search {
+  background: var(--panel);
+  border-radius: 16px;
+  height: 46px;
+  box-shadow: 0 3px 8px #14223805;
+}
+.spots[hidden] {
+  display: none;
+}
+.spots {
+  margin: 14px 0;
+}
+.spot {
+  gap: 8px;
+  padding: 21px 22px;
+  border-radius: 23px;
+  min-height: 184px;
+}
+.spot strong {
+  font-size: 30px;
+  letter-spacing: -1.2px;
+  line-height: 1.04;
+}
+.spot span {
+  margin-top: 4px;
+  color: #111b1c;
+  background: var(--lime);
+  border-radius: 30px;
+  padding: 8px 14px;
+  font-weight: 800;
+  font-size: 12px;
+}
+.spot small {
+  font-size: 10px;
+}
+.phone .spot {
+  flex-basis: 96%;
+}
+.phone .spots {
+  gap: 7px;
+}
+.sportRail {
+  margin: 0 0 20px;
+  gap: 10px;
+  align-items: flex-start;
+}
+.sportTile {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  min-width: 68px;
+}
+.sportTile span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 62px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.sportTile img {
+  width: 39px;
+  height: 39px;
+}
+.sportTile[aria-pressed="true"] span {
+  background: var(--lime);
+  color: #101829;
+  border-color: transparent;
+}
+.sportMenu {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px 3px;
+  margin: 16px 0 24px;
+  overflow-wrap: anywhere;
+}
+.phone .bar h2,
+.sportBar h2 {
+  font-size: 20px;
+  letter-spacing: -0.65px;
+  overflow-wrap: anywhere;
+}
+.bar .more,
+.listingTitle .chip,
+.listingButtons .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.bar .more {
+  font-size: 13px;
+  color: var(--ink);
+  padding: 8px 4px;
+}
+.bar .more svg,
+.listingTitle svg,
+.listingButtons svg {
+  width: 16px;
+  height: 16px;
+}
+.card.courtCard {
+  position: relative;
+  background: var(--panel);
+  box-shadow: 0 5px 16px #15213e09;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.sportBadge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  border-radius: 30px;
+  color: white;
+  background: #07151dbd;
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 750;
+  padding: 6px 12px;
+  pointer-events: none;
+  z-index: 1;
+}
+.sportBadge.published {
+  color: #12200e;
+  background: var(--lime);
+}
+.card.courtCard .heart {
+  width: 36px;
+  height: 36px;
+  top: 10px;
+  right: 12px;
+}
+.card.courtCard .heart svg {
+  width: 19px;
+  height: 19px;
+}
+.card.courtCard .info {
+  padding: 16px;
+}
+.card.courtCard .info h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  letter-spacing: -0.45px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.card.courtCard .info p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 4px 0;
+  font-weight: 550;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.card.courtCard .info p svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.card.courtCard .info .row {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 18px;
+  color: var(--ink);
+}
+.slotNote,
+.courtCard .row small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.card.courtCard .row .pill {
+  background: var(--lime);
+  color: #101829;
+  padding: 10px 16px;
+  border-radius: 24px;
+  font-size: 13px;
+}
+.paintCover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 142px;
+  background:
+    radial-gradient(circle at 88% 30%, #bcf650 0 4%, transparent 4.5%),
+    radial-gradient(circle at 14% 95%, #fa7946 0 14%, transparent 14.5%),
+    #112723;
+  color: white;
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+.paintCover svg {
+  width: 38px;
+  height: 38px;
+  color: var(--lime);
+}
+.listingTitle .chip {
+  font-size: 13px;
+  padding: 11px 15px;
+}
+.bookingBanner {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  text-align: left;
+  padding: 21px;
+  width: 100%;
+  border-radius: 20px;
+  margin: 4px 0 20px;
+  color: white;
+  background:
+    linear-gradient(100deg, #081e1d 48%, #0c2226ac),
+    url(7.jpg) center 65% / cover;
+  font-size: 16px;
+}
+.bookingBanner svg:first-child {
+  color: var(--lime);
+  width: 28px;
+  height: 28px;
+}
+.bookingBanner span {
+  flex: 1;
+}
+.bookingBanner small {
+  display: block;
+  font-size: 12px;
+  color: #dce8e7;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.listingButtons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.listingButtons .chip {
+  flex: 1;
+  padding: 12px 6px;
+  font-size: 13px;
+}
+.phone nav {
+  padding: 5px 4px;
+  margin: 4px 8px max(9px, env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+}
+.phone nav button {
+  min-height: 54px;
+  gap: 5px;
+}
+.phone nav svg {
+  height: 20px;
+  width: 20px;
+}
+.phone .pitch {
+  background-image: linear-gradient(90deg, #04151aed, #07172330), url(8.jpg);
+  line-height: 1.08;
+}
+.phone #login #partnerEntry {
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.phone .tiles button {
+  min-height: 86px;
+}
+.phone .panel input,
+.phone .panel select {
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  body:not(.locked) .phone .appTop {
+    padding: 10px 14px;
+  }
+  .phone .tools .locality {
+    max-width: 24vw;
+  }
+  .phone .tools {
+    gap: 5px;
+  }
+}
+@media (max-width: 355px) {
+  .phone .tools .locality {
+    max-width: 19vw;
+  }
+  .phone .tools button:not(.locality) {
+    width: 30px;
+    height: 32px;
+  }
+  .listingButtons svg {
+    display: none;
+  }
+  .sportTile {
+    font-size: 11px;
+  }
+}
+@media (hover: hover) {
+  .spot:hover,
+  .bookingBanner:hover {
+    filter: brightness(1.1);
+  }
+  .sportTile:hover span {
+    border-color: #89ba3b;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sportTile span,
+  .spot,
+  .bookingBanner,
+  nav button {
+    transition:
+      background-color 0.18s,
+      filter 0.18s,
+      transform 0.18s;
+  }
+  .sportTile:active span,
+  .spot:active,
+  .bookingBanner:active {
+    transform: scale(0.97);
+  }
+}
+.spotDots {
+  display: none;
+}
+.phone .spots {
+  margin-bottom: 0;
+}
+.phone .spot {
+  flex: 0 0 100%;
+}
+.phone .spotDots {
+  display: flex;
+}
+.spotDots {
+  justify-content: center;
+  align-items: center;
+  height: 24px;
+}
+.spotDots button {
+  display: grid;
+  place-items: center;
+  padding: 8px 4px;
+}
+.spotDots button:before {
+  content: "";
+  height: 6px;
+  width: 6px;
+  background: var(--muted);
+  opacity: 0.35;
+  border-radius: 6px;
+}
+.spotDots button[aria-pressed="true"]:before {
+  width: 22px;
+  opacity: 1;
+  background: var(--ink);
+}
+.spots[hidden] + .spotDots {
+  display: none;
+}
+.spotDots + .sportBar .bar {
+  margin-top: 4px;
+}
+.featureHead h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.featureHead h2 span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--lime);
+  color: #101829;
+}
+.featureHead .chip {
+  font-size: 13px;
+  padding: 11px 14px;
+}
+.featureHead + p,
+.communityRule {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.communityRule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.communityRule svg {
+  flex: none;
+  width: 22px;
+}
+.planning .pair label:last-child {
+  grid-column: 1/-1;
+}
+.planning .pair label,
+.gameFilters label {
+  margin: 0 0 6px;
+}
+.phone .panel .choices input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+}
+.phone .panel .choices label {
+  margin: 0;
+}
+.dark .phone .sportTile span {
+  background: var(--panel);
+}
+.dark .phone .sportTile[aria-pressed="true"] span {
+  background: var(--lime);
+}
+@media (max-width: 800px) {
+  .spots {
+    margin-bottom: 0;
+  }
+  .spot {
+    flex: 0 0 100%;
+  }
+  .spotDots {
+    display: flex;
+  }
+}
+@media (max-width: 355px) {
+  .featureHead .bar h2 {
+    font-size: 18px;
+    gap: 6px;
+  }
+  .featureHead h2 span {
+    width: 32px;
+    height: 32px;
+  }
+  .featureHead .chip {
+    font-size: 12px;
+    padding: 10px;
+  }
+}
+.filters {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  padding: 0 16px;
+  margin: 18px 0;
+}
+.filters summary {
+  display: flex;
+  align-items: center;
+  font-weight: 750;
+  cursor: pointer;
+  gap: 8px;
+  min-height: 50px;
+  font-size: 14px;
+}
+.filters summary:after {
+  content: "+";
+  margin-left: auto;
+  font-size: 20px;
+}
+.filters[open] summary:after {
+  content: "−";
+}
+.filters form {
+  padding: 10px 0 16px;
+}
+.emptyGame {
+  background:
+    linear-gradient(90deg, #04171df5, #07172366),
+    url(2.jpg) center/cover;
+  border-radius: 22px;
+  padding: 26px;
+  color: white;
+}
+.emptyGame h3 {
+  font-size: 25px;
+}
+.emptyGame p {
+  max-width: 240px;
+  color: white;
+  margin: 10px 0 18px;
+}
