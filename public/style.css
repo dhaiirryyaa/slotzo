@@ -1058,3 +1058,37 @@ dialog .photo {
 #googleButton{display:flex;justify-content:center;min-height:40px}
 .orLogin{display:flex;align-items:center;gap:12px;color:#657080;font-size:13px;margin:20px 0}
 .orLogin:before,.orLogin:after{content:"";flex:1;height:1px;background:#dbe1e6}
+.appTop,.wordmark{display:flex;align-items:center}
+.appTop{padding:12px max(4%,(100% - 1180px)/2);justify-content:space-between;background:var(--panel)}
+.wordmark{font-size:26px;font-weight:850;letter-spacing:-1.4px}
+.wordmark img{margin-right:8px}
+.wordmark span{color:#70d900}
+#download{background:var(--lime);color:#101829;border-radius:30px;padding:12px 16px;font-size:13px;gap:7px}
+#download[hidden],.installed .installCard{display:none}
+#download svg{width:17px}
+#entry{min-height:calc(100dvh - 68px)}
+#login h1{margin-top:0}
+#locationBtn{border:0;margin:0 auto 0 0;padding:0}
+@media(max-width:1050px){
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel)}
+  header .row{height:50px;padding-bottom:8px}
+  nav{bottom:max(10px,env(safe-area-inset-bottom));margin:auto;width:min(96%,520px);padding:6px 3px;border-radius:26px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 5px 28px #07182730;border:1px solid var(--line)}
+  nav button{padding:8px 3px;font-size:clamp(9px,2.6vw,12px);border-radius:19px;flex:1}
+}
+@media(max-width:760px){
+  .locked .appTop{position:absolute;top:0;width:100%;background:transparent;color:white;z-index:1}
+  .pitch{min-height:clamp(222px,31svh,310px);padding:76px 6% 48px;background-image:linear-gradient(#051525bb,#05152544 40%,#051525ef),url(6.jpg);font-size:clamp(32px,9vw,44px)}
+  #entry{background:#071b18;min-height:100dvh}
+  .access{flex:1;display:block;background:linear-gradient(155deg,#f2faeb,white 36%);border-radius:30px 30px 0 0;margin-top:-26px;padding:24px 6% 32px}
+  #login h1{font-size:28px;margin-bottom:5px}
+  #login p,#login label,.orLogin{margin:10px 0;font-size:13px}
+  #login input{padding:12px;margin-top:5px}
+  #login .enter{padding:14px;border-radius:24px}
+  #login .switch{margin-top:16px}
+  .sports:not(.choices){display:flex;overflow:auto;scrollbar-width:none;padding:4px 0 12px}
+  .sports:not(.choices) button{flex:none;width:80px;border-radius:18px}
+  .hero{border-radius:24px}
+  .card{border-radius:22px}
+  .search{border-radius:28px}
+  dialog{padding:20px}
+}

@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s),
   main = $("main"),
-  dlg = $("dialog"),
+  dlg = $("#contentDialog"),
   icon = (n) => '<i data-lucide="' + n + '"></i>',
   paint = () => lucide.createIcons();
 const tabs = ["Home", "Plan", "For You", "Community", "Experiences"],
