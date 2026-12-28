@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7",
+  "versionCode": 9,
+  "versionName": "1.8",
   "minimumVersionCode": 1,
-  "notes": "Explore the new light layout, photo cards, sport filters and bottom navigation."
+  "notes": "SlotZo now shares its live interface with the web preview. Future web changes load automatically."
 }

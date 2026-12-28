@@ -51,6 +51,16 @@ form.onsubmit=async e=>{
 authRequest().then(enterSite).catch(()=>noticeBox.textContent='Unable to check your session. Please try signing in.').finally(()=>submit.disabled=false)
 
 function loadGoogle(clientId){
+ if(document.body.classList.contains('androidShell')){
+  const button=document.createElement('a')
+  button.className='chip wideBtn'
+  button.style.cssText='display:block;text-align:center;margin-bottom:16px'
+  button.href='slotzo://google/player'
+  button.textContent='Continue with Google'
+  button.onclick=()=>{button.href='slotzo://google/'+(ownerLogin?'owner':'player')}
+  form.querySelector('label').before(button)
+  return
+ }
  const script=document.createElement('script')
  script.src='https://accounts.google.com/gsi/client'
  script.async=true

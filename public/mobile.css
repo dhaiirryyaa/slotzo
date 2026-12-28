@@ -33,3 +33,4 @@ dialog{width:min(366px,94vw);padding:20px}
 .phone .hero h1{font-size:30px;margin:0}
 .phone .hero:before{display:none}
 @media(max-width:480px){.phone{width:100vw;height:100dvh;border:0;border-radius:0}}
+.androidShell .phone{width:100vw;height:100dvh;border:0;border-radius:0;box-shadow:none}

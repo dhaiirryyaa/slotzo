@@ -1,4 +1,28 @@
-let ownerLogin=false, mobileSaved=false, mobileIndex=0, generation=0, refreshTimer
+const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
+if(androidShell)document.body.classList.add('androidShell')
+let ownerLogin=new URLSearchParams(location.search).get('owner')==='1', mobileSaved=false, mobileIndex=0, generation=0, refreshTimer
+window.slotzoBack=()=>{
+ const dialog=document.querySelector('dialog[open]')
+ if(dialog){dialog.close();return true}
+ if(window.player&&mobileIndex!==0){mobileTab(0);return true}
+ return false
+}
+const currentBuild=document.querySelector('meta[name=slotzo-build]').content
+async function checkInterface(){
+ if(document.hidden||currentBuild==='development')return
+ try{
+  const response=await fetch('/mobile-version.json',{cache:'no-store'})
+  if(!response.ok)return
+  const {build}=await response.json()
+  if(!build||build===currentBuild||document.hidden)return
+  if(document.querySelector('dialog[open],.ownerForm,main input:focus,main select:focus,#login .enter:disabled'))return
+  if(!window.player&&[...document.querySelectorAll('#login input')].some(input=>input.value))return
+  if(window.player)sessionStorage.setItem('resumeTab',String(mobileIndex))
+  location.reload()
+ }catch{}
+}
+setInterval(checkInterface,60000)
+document.addEventListener('visibilitychange',checkInterface)
 const roleSwitch=document.querySelector('#roleSwitch')
 roleSwitch.onclick=()=>{
  ownerLogin=!ownerLogin
@@ -8,6 +32,9 @@ roleSwitch.onclick=()=>{
  if(!signupMode)document.querySelector('#welcome').textContent=ownerLogin?'Venue owner login':'Welcome back'
 }
 function mobileTab(i){
+ const restored=sessionStorage.getItem('resumeTab')
+ sessionStorage.removeItem('resumeTab')
+ if(restored&&/^[0-4]$/.test(restored))i=Number(restored)
  mobileIndex=i
  clearTimeout(refreshTimer)
  generation++
@@ -17,7 +44,7 @@ function mobileTab(i){
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(false)
- if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+btn('Manage my venues','mobileTab(3)','chip wideBtn')+btn('Sign out','signOut(this)','cta')+'<p>Browser preview · Android 1.7 layout<br>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
+ if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+btn('Manage my venues','mobileTab(3)','chip wideBtn')+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
  paint()
 }
 function mobileHome(){
