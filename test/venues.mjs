@@ -51,8 +51,15 @@ assert.equal((await call(b,null,{view:'mine'}))[1][0].amount,500)
 assert.equal((await call(c,'cancel'))[0],409)
 assert.equal((await call(b,'cancel'))[0],200)
 assert.equal((await call(a,'close'))[0],200)
+const history=async (user,view='history')=>(await call(user,null,{view}))[1]
+assert.equal((await history(b))[0].amount,500)
+assert.ok((await history(a,'pastOwner'))[0].cancelled)
+assert.deepEqual(await history(c),[])
+assert.deepEqual(await history(b,'pastOwner'),[])
 await call(a,'open')
 await call(b,'book')
+assert.equal((await history(b)).length,1)
+assert.equal((await call(b,null,{view:'mine'}))[1][0].receipt,null)
 const link={id:'plink_123',amount:50000,currency:'INR',status:'created',short_url:'https://rzp.io/example'}
 let creates=0
 const gateway=async(path,body)=>{
@@ -72,6 +79,7 @@ link.amount=link.amount_paid=50000
 delete process.env.RAZORPAY_KEY_ID
 assert.equal((await pay(b,'verify'))[1].paid,true)
 assert.equal((await call(a,null,{view:'owner'}))[1][0].paid,true)
+assert.equal((await call(b,null,{view:'mine'}))[1][0].receipt,link.id)
 assert.equal((await call(b,'cancel'))[0],409)
 await save(a,{...data,id})
 assert.deepEqual(await list(null),[])

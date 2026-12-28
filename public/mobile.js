@@ -130,7 +130,7 @@ async function mobileBookings(owner){
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
-  let controls=''
+  let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)
   if(!owner&&!b.paid){
    if(mode)controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay'+(mode==='test'?' (test)':''),`checkout('pay',${args})`,'cta')
    else controls+='<p>Online payment unavailable. Contact the venue to pay.</p>'

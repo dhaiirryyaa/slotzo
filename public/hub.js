@@ -4,10 +4,15 @@ const hub = (() => {
     prefs = { area: "", personal: true, alerts: true, interests: [] },
     loaded = false;
   const api = (data) => mobileApi("?view=hub", data);
-  let refreshed = 0, directoryAt = 0, pending;
+  let refreshed = 0,
+    directoryAt = 0,
+    pending;
   const read = (reuse = false) => {
     if (reuse && Date.now() - refreshed < 60000) return Promise.resolve();
-    if (!pending) pending = fetchState().finally(() => { pending = undefined; });
+    if (!pending)
+      pending = fetchState().finally(() => {
+        pending = undefined;
+      });
     return pending;
   };
   const fetchState = async () => {
@@ -548,6 +553,41 @@ const hub = (() => {
     categoryIndex = i;
     experiences();
   }
+  function weekend() {
+    const options = listings
+      .filter((v) => local(v) && rank(v).weekend)
+      .sort(
+        (a, b) =>
+          rank(b).views - rank(a).views ||
+          rank(a).weekend.localeCompare(rank(b).weekend),
+      );
+    return (
+      row("This weekend") +
+      (options.length
+        ? options
+            .map((v) => {
+              const when = rank(v).weekend;
+              return btn(
+                safe(v.name) +
+                  " · " +
+                  safe(v.sport) +
+                  "<br>" +
+                  safe(when.slice(0, 16)) +
+                  " IST · ₹" +
+                  v.price +
+                  "/hr →",
+                "mobileSchedule(" +
+                  listings.indexOf(v) +
+                  ",'" +
+                  when.slice(0, 10) +
+                  "')",
+                "chip wideBtn",
+              );
+            })
+            .join("")
+        : "<p>No weekend slots open in this area yet.</p>")
+    );
+  }
   function results(t) {
     const q = t.toLowerCase().trim();
     const list = listings.filter(
@@ -570,7 +610,8 @@ const hub = (() => {
           (i) =>
             row(safe(categories[i])) +
             (i === 4
-              ? cards(q === "activities" ? listings.filter(local) : list) +
+              ? (!q ? weekend() : "") +
+                cards(q === "activities" ? listings.filter(local) : list) +
                 ("paintball rr nagar".includes(q) && "rr nagar".includes(area())
                   ? '<article class="panel">' +
                     pic("paint") +
@@ -583,7 +624,8 @@ const hub = (() => {
         .join("") || "<p>No matches in this area.</p>";
     paint();
   }
-  let planData,
+  let planPosition,
+    planData,
     slots = [],
     routes = [],
     chosen = 0;
@@ -671,6 +713,7 @@ const hub = (() => {
       const data = await api({ ...p, action: "plan" });
       if (k !== generation) return;
       planData = p;
+      planPosition = position;
       slots = data
         .map((s) => ({ ...s, v: listings.find((v) => s.id === v.id) }))
         .filter(
@@ -775,29 +818,88 @@ const hub = (() => {
     routes[chosen].splice(i, 1);
     draw();
   }
-  function pick(i) {
-    popup(
-      "<h2>Available stops</h2>" +
-        (slots
-          .map((s, j) =>
-            (routes[chosen] || []).some(
-              (x, k) => k !== i && x.hour === s.hour,
-            ) || routes[chosen]?.[i] === s
-              ? ""
-              : btn(
-                  s.hour +
-                    ":00 · " +
-                    safe(s.v.name) +
-                    " · " +
-                    safe(s.v.sport) +
-                    " · ₹" +
-                    s.price,
-                  "hub.change(" + i + "," + j + ")",
-                  "chip wideBtn",
-                ),
-          )
-          .join("") || "No other open slots in this window."),
+  async function pick(i) {
+    const key = generation;
+    popup('<p id="checkingStops">Checking open slots…</p>');
+    const marker = $("#checkingStops");
+    try {
+      const [data, directory] = await Promise.all([
+        api({ ...planData, action: "plan" }),
+        mobileApi("?view=directory"),
+      ]);
+      if (key !== generation || !marker.isConnected || !dlg.open) return;
+      const route = routes[chosen] || [],
+        old = route[i];
+      slots = data
+        .map((s) => ({ ...s, v: directory.find((v) => s.id === v.id) }))
+        .filter(
+          (s) =>
+            s.v &&
+            (!planPosition ||
+              within(s.v.info, planPosition, planData.distance)) &&
+            !route.some((x, k) => k !== i && x.hour === s.hour) &&
+            !(
+              old &&
+              old.id === s.id &&
+              old.hour === s.hour &&
+              old.price === s.price
+            ),
+        );
+      popup(
+        "<h2>" +
+          (old ? "Replace " + safe(old.v.sport) : "Add a stop") +
+          "</h2>" +
+          "<p>" +
+          planData.date +
+          " · IST · Group budget ₹" +
+          planData.total +
+          "</p>" +
+          '<label>Activity<select id="stopSport" onchange="hub.alternatives(' +
+          i +
+          ')"><option value="">All activities</option>' +
+          [...new Set(slots.map((s) => s.v.sport))]
+            .map((x) => "<option>" + safe(x) + "</option>")
+            .join("") +
+          '</select></label><section id="stopOptions"></section>',
+      );
+      alternatives(i);
+    } catch (e) {
+      if (marker.isConnected && dlg.open)
+        popup("<p>" + safe(e.message) + "</p>");
+    }
+  }
+  function alternatives(i) {
+    const sport = $("#stopSport").value;
+    const fixed = (routes[chosen] || []).reduce(
+      (sum, s, k) => sum + (i === k ? 0 : s.price),
+      0,
     );
+    $("#stopOptions").innerHTML =
+      slots
+        .map((s, j) => {
+          if (sport && s.v.sport !== sport) return "";
+          const total = fixed + s.price;
+          return btn(
+            s.hour +
+              ":00 · " +
+              safe(s.v.name) +
+              " · " +
+              safe(s.v.sport) +
+              " · ₹" +
+              s.price +
+              "<br>New total ₹" +
+              total +
+              " · ₹" +
+              (total / planData.size).toFixed(2) +
+              " each" +
+              (total > planData.total
+                ? "<br>Over budget by ₹" + (total - planData.total)
+                : ""),
+            "hub.change(" + i + "," + j + ")",
+            "chip wideBtn",
+          );
+        })
+        .join("") || "<p>No other open slots in this window.</p>";
   }
   function change(i, j) {
     const r = (routes[chosen] ??= []);
@@ -998,11 +1100,13 @@ const hub = (() => {
     root.innerHTML = "<p>Loading…</p>";
     try {
       const [data] = await Promise.all([
-        Date.now() - directoryAt < 60000 ? listings : mobileApi("?view=directory").then(rows => {
-          if (k === generation) directoryAt = Date.now();
-          return rows;
-        }),
-        read(i !== 7)
+        Date.now() - directoryAt < 60000
+          ? listings
+          : mobileApi("?view=directory").then((rows) => {
+              if (k === generation) directoryAt = Date.now();
+              return rows;
+            }),
+        read(i !== 7),
       ]);
       if (k !== generation) return;
       listings = data;
@@ -1054,36 +1158,114 @@ const hub = (() => {
         ? "No open slots"
         : "Check availability";
   }
-  async function history(owner) {
+  function record(b, owner) {
+    const status = b.cancelled
+      ? "Cancelled"
+      : b.paid
+        ? "Paid"
+        : b.pending
+          ? "Payment pending"
+          : "Payment unverified";
+    return (
+      '<article class="panel"><small>' +
+      status +
+      "</small><h3>" +
+      safe(b.name) +
+      "</h3><p>" +
+      safe(b.day) +
+      " · " +
+      b.hour +
+      ":00 – " +
+      (b.hour + 1) +
+      ":00 IST<br>" +
+      (b.cancelled ? "Original price" : "Booking amount") +
+      " · ₹" +
+      b.amount +
+      "<br>Booked by @" +
+      safe(b.guest) +
+      "</p>" +
+      (b.cancelled
+        ? "<p>Cancelled on " +
+          safe(b.cancelled) +
+          " IST. No online charge was recorded.</p>"
+        : "") +
+      (b.paid && b.receipt
+        ? "<p>Razorpay payment link reference<br><code>" +
+          safe(b.receipt) +
+          "</code></p>"
+        : "") +
+      (owner ? "" : "<p>For help, open Profile → Get support.</p>") +
+      "</article>"
+    );
+  }
+  async function receipt(owner, venue, date, hour) {
+    const k = generation;
     try {
-      const past = await mobileApi(
-        "?view=calendar&mode=" + (owner ? "pastOwner" : "history"),
+      const rows = await mobileApi(
+        "?view=calendar&mode=" + (owner ? "owner" : "mine"),
       );
+      if (k !== generation) return;
+      const b = rows.find(
+        (x) => x.venue === venue && x.day === date && x.hour === hour,
+      );
+      if (!b) return history(owner);
       popup(
-        "<h2>Booking history</h2>" +
-          (past
-            .map(
-              (b) =>
-                "<p>" +
-                safe(b.name) +
-                " · " +
-                b.day +
-                " " +
-                b.hour +
-                ":00 IST<br>₹" +
-                b.amount +
-                " · " +
-                (b.paid ? "Paid" : "Payment unverified") +
-                (owner ? " · @" + safe(b.guest) : "") +
-                "</p>",
-            )
-            .join("") || "No past reservations."),
+        "<h2>SlotZo · " +
+          (b.paid ? "Payment receipt" : "Reservation details") +
+          "</h2>" +
+          record(b, owner),
       );
     } catch (e) {
       alert(e.message);
     }
   }
+  async function history(owner) {
+    const k = generation;
+    try {
+      const past = await mobileApi(
+        "?view=calendar&mode=" + (owner ? "pastOwner" : "history"),
+      );
+      if (k !== generation) return;
+      popup(
+        '<h2>Booking history</h2><div class="choices">' +
+          ["All", "Cancelled", "Paid"]
+            .map((x, i) =>
+              btn(
+                x,
+                "hub.filterHistory(" + i + ")",
+                i ? "chip" : "chip active",
+              ),
+            )
+            .join("") +
+          '</div><div id="pastBookings">' +
+          (past
+            .map(
+              (b) =>
+                '<div data-state="' +
+                (b.cancelled ? 1 : b.paid ? 2 : 0) +
+                '">' +
+                record(b, owner) +
+                "</div>",
+            )
+            .join("") || "<p>No past reservations.</p>") +
+          '</div><p id="noPast" hidden>No matching reservations.</p>',
+      );
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  function filterHistory(i) {
+    const list = $("#pastBookings");
+    list.previousElementSibling
+      .querySelectorAll("button")
+      .forEach((b, j) => b.classList.toggle("active", i === j));
+    for (const row of list.children)
+      row.hidden = !!i && Number(row.dataset.state) !== i;
+    $("#noPast").hidden = !!list.querySelector(":scope > :not([hidden])");
+  }
   return {
+    filterHistory,
+    receipt,
     support,
     manage,
     details,
@@ -1112,6 +1294,7 @@ const hub = (() => {
     choose,
     pick,
     remove,
+    alternatives,
     change,
     reserve,
     games,
