@@ -4,13 +4,20 @@ const hub = (() => {
     prefs = { area: "", personal: true, alerts: true, interests: [] },
     loaded = false;
   const api = (data) => mobileApi("?view=hub", data);
-  const read = async () => {
+  let refreshed = 0, directoryAt = 0, pending;
+  const read = (reuse = false) => {
+    if (reuse && Date.now() - refreshed < 60000) return Promise.resolve();
+    if (!pending) pending = fetchState().finally(() => { pending = undefined; });
+    return pending;
+  };
+  const fetchState = async () => {
     const result = await mobileApi(
       "?view=hub&invite=" + encodeURIComponent(invite),
     );
     state = result;
     if (result.settings) prefs = result.settings;
     loaded = true;
+    refreshed = Date.now();
   };
   const initial = () => (invite ? 7 : 0);
   const area = () => prefs.area.toLowerCase();
@@ -358,6 +365,7 @@ const hub = (() => {
           btn("All sports", "hub.filter('')") +
           "</div>",
       );
+    directoryAt = Date.now();
     mobileFeed();
     try {
       await read();
@@ -989,7 +997,13 @@ const hub = (() => {
     const k = generation;
     root.innerHTML = "<p>Loading…</p>";
     try {
-      const [data] = await Promise.all([mobileApi("?view=directory"), read()]);
+      const [data] = await Promise.all([
+        Date.now() - directoryAt < 60000 ? listings : mobileApi("?view=directory").then(rows => {
+          if (k === generation) directoryAt = Date.now();
+          return rows;
+        }),
+        read(i !== 7)
+      ]);
       if (k !== generation) return;
       listings = data;
       header(i);
