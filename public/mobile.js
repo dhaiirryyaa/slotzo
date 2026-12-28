@@ -1,11 +1,13 @@
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
-const ownerLogin=location.pathname==='/mobile.html'&&new URLSearchParams(location.search).get('owner')==='1'
+const playerPath=location.pathname==='/mobile.html'?'/mobile.html':'/'
+const ownerLogin=new URLSearchParams(location.search).get('owner')==='1'
 if(ownerLogin){
- document.querySelector('#city').textContent='Venue management'
+ const city=document.querySelector('#city')
+ if(city)city.textContent='Venue management'
  document.querySelector('#welcome').textContent='Partner with us'
  document.querySelector('.pitch').innerHTML='<div>List your venue.<br><span>Manage bookings.</span></div>'
- document.querySelector('#partnerEntry').href='/mobile.html'
+ document.querySelector('#partnerEntry').href=playerPath
  document.querySelector('#partnerEntry').textContent='Back to player login'
 }
 const tabsForApp=ownerLogin?[3,2,4]:[0,5,6,7,8]
@@ -43,6 +45,7 @@ function mobileTab(i){
  root.scrollTop=0
  document.querySelector('nav').innerHTML=tabsForApp.map(n=>btn(icon(['house','map','calendar-days','store','user-round'][n])+['Home','Venues','Bookings','My venues','Profile'][n],'mobileTab('+n+')',n===i?'active':'')).join('')
  root.innerHTML=''
+ if(ownerLogin&&document.querySelector('#partnerEntry'))document.querySelector('#partnerEntry').textContent='Back to player home'
  if(!ownerLogin){
    hub.header(i)
    if(i>=5)return hub.open(i)
@@ -55,7 +58,7 @@ function mobileTab(i){
  paint()
 }
 function partnerLink(){
- return ownerLogin?'<a class="chip active wideBtn" href="/mobile.html">Back to player home →</a>':'<a class="chip active wideBtn" href="/mobile.html?owner=1">Partner with us →</a>'
+ return ownerLogin?'<a class="chip active wideBtn" href="'+playerPath+'">Back to player home →</a>':'<a class="chip active wideBtn" href="'+playerPath+'?owner=1">Partner with us →</a>'
 }
 async function mobileHome(){
  const key=generation

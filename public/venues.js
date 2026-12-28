@@ -8,7 +8,7 @@ function layout(content){
  if(document.body.dataset.mobile){root.innerHTML=content;return}
  root.innerHTML=`<div class="bar" style="flex-wrap:wrap;margin-top:0">
  <a href="/" class="wordmark" style="text-decoration:none"><img width="36" src="court.svg" alt="">SlotZo<span>.</span></a>
- <div class="actions"><a href="${ownerMode?'venues.html':'mobile.html?owner=1'}">${ownerMode?'View directory':'Partner with us'}</a>
+ <div class="actions"><a href="${ownerMode?'venues.html':'/?owner=1'}">${ownerMode?'View directory':'Partner with us'}</a>
  ${ownerMode?'<button class="chip" onclick="signOut(this)">Sign out</button>':''}</div></div>`+content
 }
 async function request(data){
