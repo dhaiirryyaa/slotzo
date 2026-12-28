@@ -42,27 +42,37 @@ function mobileTab(i){
  if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
  paint()
 }
-function mobileHome(){
- root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="promoHero"><div class="hero"><h1>Find your court.<br><em>Play your game.</em></h1></div>'+btn('Explore owner-listed venues →','mobileTab(1)','cta')+'</div><h2 style="margin:14px 0 8px">Games by sport</h2><div class="sports">'+images.map((image,i)=>btn('<img src="icons/'+image+'.png" alt="">'+sports[i],'filterSport('+i+')','')).join('')+'</div><div id="feed"></div>'
- root.querySelector('input').oninput=mobileFeed
- mobileFeed()
+async function mobileHome(){
+ const key=generation
+ root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'
+ try{
+  const data=await mobileApi('?view=directory')
+  if(key!==generation)return
+  listings=data
+  db.savedListings??=[]
+  root.querySelector('input').oninput=mobileFeed
+  mobileFeed()
+ }catch(e){if(key===generation)root.innerHTML='<p>Could not load venues.</p>'+btn('Retry','mobileTab(0)','cta')}
 }
-function filterSport(i){
- const input=root.querySelector('input')
- input.value=input.value===sports[i]?'':sports[i]
+function saveListed(i){
+ toggle('savedListings',listings[i].id)
  mobileFeed()
 }
 function mobileFeed(){
  const term=root.querySelector('input').value.toLowerCase().trim()
- root.querySelector('#promoHero').style.display=term||mobileSaved?'none':'block'
- root.querySelectorAll('.sports button').forEach((b,i)=>b.classList.toggle('selected',sports[i].toLowerCase()===term))
- const list=venues.filter(v=>(!mobileSaved||db.liked.includes(v.id))&&[v.name,v.s,v.area].join(' ').toLowerCase().includes(term))
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':'Demo venues',btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+cards(list)+btn('Demo bookings','historyView()','chip wideBtn')
+ const items=listings.map((v,i)=>{
+  const liked=db.savedListings.includes(v.id)
+  if((mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
+  const photo=covers[sportsList.indexOf(v.sport)]||1
+  return `<article class="card"><button onclick="mobileSchedule(${i})"><img class="photo" src="/${photo}.jpg" alt="Illustrative sport photo"><div class="info"><h3>${safe(v.name)}</h3><p>${safe(v.sport)} · ${safe(v.area)}<br>${safe(v.hours)}</p><div class="row">₹${v.price} / hr <small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
+ }).join('')
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':'Venues in Bengaluru',btn(mobileSaved?'Show all':'♡ Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<p>'+(listings.length?'No matching venues.':'No venues published yet.')+'</p>')+'</div>'
  paint()
 }
 async function mobileApi(path,data){
  const response=await fetch('/api/venues'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)}:{cache:'no-store'})
  if(response.status===401)location.reload()
+ if(!response.ok&&path==='?view=payment')throw Error((await response.json()).error||'Could not verify checkout. Check Bookings before retrying.')
  if(!response.ok)throw Error(response.status===409?'Slot changed or unavailable. Refresh and try again.':'Could not load or update venues. Please retry.')
  return response.json()
 }
@@ -89,9 +99,39 @@ function watchMobile(path,draw){
  }
  update()
 }
-function mobileBookings(owner){
- root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Listed venues','mobileTab('+(owner?3:1)+')','chip wideBtn')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
- watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>'<article class="panel"><h3>'+safe(b.name)+'</h3><p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · Unpaid '+(owner?'· @'+safe(b.guest):'')+'</p>'+(owner?'':btn('Cancel reservation',`mobileChange("cancel","${b.venue}","${b.day}",${b.hour})`.replaceAll('"',"'")) )+'</article>').join(''))
+async function mobileBookings(owner){
+ const key=++generation
+ root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
+ const {mode}=await mobileApi('?view=payment').catch(()=>({}))
+ if(key!==generation)return
+ watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
+  const args=`'${b.venue}','${b.day}',${b.hour}`
+  let controls=''
+  if(!owner&&!b.paid){
+   if(mode)controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay'+(mode==='test'?' (test)':''),`checkout('pay',${args})`,'cta')
+   else controls+='<p>Online payment unavailable. Contact the venue to pay.</p>'
+   if(b.pending)controls+=btn('Check payment',`checkout('verify',${args})`)+btn('Close unpaid checkout',`checkout('stop',${args})`)
+   else controls+=btn('Cancel reservation',`mobileChange('cancel',${args})`)
+  }
+  return '<article class="panel"><h3>'+safe(b.name)+'</h3><p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+controls+'</article>'
+ }).join(''))
+}
+async function checkout(action,venue,date,hour){
+ if(action==='stop'&&!confirm('Close checkout? Your reservation will remain until you cancel it.'))return
+ const key=generation
+ popup('<h2>Checking Razorpay…</h2>')
+ try{
+  const result=await mobileApi('?view=payment',{action,venue,day:date,hour})
+  if(key!==generation||!dlg.open)return
+  if(result.simulated)popup('<h2>Test payment verified</h2><p>No money collected. Your booking remains unpaid.</p>')
+  else if(result.paid||result.closed)popup('<h2>'+(result.paid?'Payment verified':'Checkout closed')+'</h2>')
+  else{
+   const url=new URL(result.url)
+   if(url.protocol!=='https:'||!['rzp.io','rzp.in','razorpay.com'].includes(url.host))throw Error('Unexpected payment address.')
+   popup('<h2>Razorpay checkout</h2><p>Complete payment, then return to Bookings and tap Check payment. Paid reservations require manual support for refunds.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a><p>If your app cannot open checkout, copy this link into your browser.</p><input readonly style="width:100%" onclick="this.select()" value="'+safe(url.href)+'">')
+  }
+  mobileBookings(false)
+ }catch(e){popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>')}
 }
 function mobileSchedule(index,date=day()){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
@@ -105,6 +145,9 @@ async function mobileChange(action,venue,date,hour,price,index){
  if(!future(date,String(hour).padStart(2,'0')+':00'))return alert('Choose a future hour.')
  if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'+(action==='book'?' ₹'+price+' · Unpaid. Your username will be shared with the owner.':'')))return
  const key=generation
- try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price})}catch(e){alert(e.message)}
- if(key===generation)action==='cancel'?mobileBookings(false):mobileSchedule(index,date)
+ try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price})}catch(e){alert(e.message);return}
+ if(key===generation){
+  if(action==='book'||action==='cancel')mobileTab(2)
+  else mobileSchedule(index,date)
+ }
 }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
+  "versionCode": 10,
+  "versionName": "1.9",
   "minimumVersionCode": 1,
-  "notes": "SlotZo now shares its live interface with the web preview. Future web changes load automatically."
+  "notes": "Owner listings on Home and browser support for hosted Razorpay checkout."
 }

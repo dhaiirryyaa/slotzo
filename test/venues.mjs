@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {initVenues,venues} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
+import {payment} from '../lib/payments.js'
 const db=new PGlite()
 const query=async(q,args)=>(await db.query(q,args)).rows
 await query('CREATE SCHEMA slotzo_private')
@@ -36,6 +37,28 @@ assert.equal((await call(b,null,{view:'mine'}))[1][0].amount,500)
 assert.equal((await call(c,'cancel'))[0],409)
 assert.equal((await call(b,'cancel'))[0],200)
 assert.equal((await call(a,'close'))[0],200)
+await call(a,'open')
+await call(b,'book')
+const link={id:'plink_123',amount:50000,currency:'INR',status:'created',short_url:'https://rzp.io/example'}
+let creates=0
+const gateway=async(path,body)=>{
+ if(!path){creates++;assert.equal(body.amount,50000)}
+ return link
+}
+const pay=(account,action)=>payment(query,account,{...slot,action,amount:1},gateway)
+assert.equal((await pay(c,'pay'))[0],404)
+assert.equal((await pay(b,'pay'))[1].url,link.short_url)
+await pay(b,'pay')
+assert.equal(creates,1)
+assert.equal((await call(b,'cancel'))[0],409)
+link.status='paid'
+link.amount=1
+await assert.rejects(pay(b,'verify'))
+link.amount=link.amount_paid=50000
+delete process.env.RAZORPAY_KEY_ID
+assert.equal((await pay(b,'verify'))[1].paid,true)
+assert.equal((await call(a,null,{view:'owner'}))[1][0].paid,true)
+assert.equal((await call(b,'cancel'))[0],409)
 await save(a,{...data,id})
 assert.deepEqual(await list(null),[])
 await db.close()

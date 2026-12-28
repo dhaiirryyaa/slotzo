@@ -44,6 +44,10 @@ public class Main extends Activity {
     if(!request.isForMainFrame())return true;
     android.net.Uri uri=request.getUrl();
     if("https".equals(uri.getScheme())&&"slotzo.in".equals(uri.getAuthority()))return false;
+    if(request.hasGesture()&&"https".equals(uri.getScheme())&&
+       ("rzp.io".equals(uri.getAuthority())||"rzp.in".equals(uri.getAuthority())||"razorpay.com".equals(uri.getAuthority()))){
+     openUpdate(uri.toString());return true;
+    }
     if("slotzo".equals(uri.getScheme())&&request.hasGesture()){
      if("google".equals(uri.getHost())){
       ownerLogin="owner".equals(uri.getPathSegments().isEmpty()?"":uri.getLastPathSegment());

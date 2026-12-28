@@ -2,6 +2,7 @@ import {session,database} from '../lib/session.js'
 import {sameOrigin} from '../lib/security.js'
 import {initVenues,venues} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
+import {payment,paymentMode} from '../lib/payments.js'
 let ready
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
@@ -12,10 +13,16 @@ export default async function handler(req,res){
     const user=directory?null:await session(req)
     const owner=user?.account
     if(!directory&&!owner)return res.status(401).json({})
+    if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:paymentMode()})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
     await ready
+    if(req.query.view==='payment'){
+      if(!paymentMode())return res.status(503).json({error:'Razorpay is not configured.'})
+      const [code,result]=await sql.begin(tx=>payment((q,args)=>tx.unsafe(q,args),owner,req.body||{}))
+      return res.status(code).json(result)
+    }
     const [status,data]=req.query.view==='calendar'
       ?await calendar(query,user,req.method,req.method==='GET'?{...req.query,view:req.query.mode}:req.body||{})
       :await venues(query,owner,req.method,req.body||{})
