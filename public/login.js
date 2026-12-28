@@ -1,5 +1,12 @@
 const form=document.querySelector('#login'), submit=form.querySelector('.enter'), noticeBox=form.querySelector('#notice'), secret=form.elements.password
 let signupMode=false
+let installPrompt
+window.addEventListener('beforeinstallprompt', event => {
+ event.preventDefault(); installPrompt=event
+ const button=document.createElement('button'); button.type='button'; button.className='installApp'; button.textContent='＋ Install Slotzo';
+ button.onclick=async()=>{button.disabled=true;installPrompt?.prompt();await installPrompt?.userChoice;installPrompt=null;button.remove()}
+ form.append(button)
+})
 async function authRequest(body){
  const response=await fetch('/api/session',body?{method:'POST',headers:{'X-Slotzo':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
  const data=await response.json()

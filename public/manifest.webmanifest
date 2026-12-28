@@ -1,0 +1,15 @@
+{
+  "name": "Slotzo · Sports & experiences",
+  "short_name": "Slotzo",
+  "description": "Discover Bengaluru sports venues, compare slots and book your next game.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f8ff",
+  "theme_color": "#c1fc43",
+  "categories": ["sports", "lifestyle"],
+  "icons": [
+    {"src":"/slotzo-brand.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

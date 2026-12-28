@@ -6,6 +6,9 @@
     <link rel="icon" href="court.svg" />
     <title>Slotzo • Bengaluru sports & experiences</title>
     <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
+    <meta name="theme-color" content="#c1fc43" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/slotzo-brand.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="locked">
@@ -49,5 +52,8 @@
     </dialog>
     <script src="lucide.js"></script>
     <script src="login.js"></script>
+    <script>
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    </script>
   </body>
 </html>
