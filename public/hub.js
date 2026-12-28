@@ -1220,12 +1220,16 @@ const hub = (() => {
     }
   }
   async function history(owner) {
-    const k = generation;
+    popup(
+      '<h2>Booking history</h2><p id="historyLoading">Loading records…</p>',
+    );
+    const marker = $("#historyLoading");
+    const active = () => marker.isConnected && dlg.open;
     try {
       const past = await mobileApi(
         "?view=calendar&mode=" + (owner ? "pastOwner" : "history"),
       );
-      if (k !== generation) return;
+      if (!active()) return;
       popup(
         '<h2>Booking history</h2><div class="choices">' +
           ["All", "Cancelled", "Paid"]
@@ -1251,7 +1255,13 @@ const hub = (() => {
           '</div><p id="noPast" hidden>No matching reservations.</p>',
       );
     } catch (e) {
-      alert(e.message);
+      if (active())
+        popup(
+          "<h2>Booking history</h2><p>" +
+            safe(e.message) +
+            "</p>" +
+            btn("Retry", "hub.history(" + owner + ")"),
+        );
     }
   }
   function filterHistory(i) {
