@@ -1,0 +1,34 @@
+[versions]
+kotlin = "2.1.20"
+hilt = "2.56.2"
+room = "2.7.1"
+coil = "3.1.0"
+
+[plugins]
+android = { id = "com.android.application", version = "8.11.1" }
+kotlin = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version = "2.1.20-2.0.1" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+
+[libraries]
+compose-bom = { module = "androidx.compose:compose-bom", version = "2025.05.01" }
+material = { module = "androidx.compose.material3:material3" }
+activity = { module = "androidx.activity:activity-compose", version = "1.10.1" }
+lifecycle = { module = "androidx.lifecycle:lifecycle-runtime-compose", version = "2.9.0" }
+viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version = "2.9.0" }
+hilt = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+room = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+datastore = { module = "androidx.datastore:datastore-preferences", version = "1.1.7" }
+supabase-bom = { module = "io.github.jan-tennert.supabase:bom", version = "3.1.4" }
+auth = { module = "io.github.jan-tennert.supabase:auth-kt" }
+postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
+realtime = { module = "io.github.jan-tennert.supabase:realtime-kt" }
+storage = { module = "io.github.jan-tennert.supabase:storage-kt" }
+ktor = { module = "io.ktor:ktor-client-okhttp", version = "3.1.2" }
+coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+junit = { module = "junit:junit", version = "4.13.2" }

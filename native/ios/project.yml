@@ -1,0 +1,36 @@
+name: SlotZo
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  SlotZoKit:
+    path: .
+targets:
+  SlotZo:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: SlotZoKit
+        product: SlotZoKit
+    configFiles:
+      Debug: Defaults.xcconfig
+      Release: Defaults.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.slotzo.ios
+        SWIFT_VERSION: "6.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: 1
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        SupabaseURL: "https://$(SUPABASE_HOST)"
+        SupabaseKey: "$(SUPABASE_PUBLISHABLE_KEY)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [app.slotzo.ios]
