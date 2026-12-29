@@ -100,9 +100,10 @@ function mobileTab(i){
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(ownerLogin)
- if(i===4)root.innerHTML='<h2>My account</h2><p>@'+safe(player.username)+'</p>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
+ if(i===4)root.innerHTML='<h2>Account settings</h2>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
  if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink()+(ownerLogin?'':hub.profile()))
  if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">Loading match details…</div>')
+ if(i===4&&!ownerLogin)playerDetails.mount()
  matchSurvey.start()
  paint()
 }
@@ -185,7 +186,7 @@ function mobileFeed(){
 async function mobileApi(path,data){
  const response=await fetch('/api/venues'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)}:{cache:'no-store',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{})})
  if(response.status===401)location.reload()
- if(!response.ok&&(path==='?view=payment'||path==='?view=hub'||path==='?view=surveys'))throw Error((await response.json()).error||'Could not verify checkout. Check Bookings before retrying.')
+ if(!response.ok&&(path==='?view=payment'||path==='?view=hub'||path==='?view=profile'||path==='?view=surveys'))throw Error((await response.json()).error||'Could not verify checkout. Check Bookings before retrying.')
  if(!response.ok)throw Error(response.status===409?'Slot changed or unavailable. Refresh and try again.':'Could not load or update venues. Please retry.')
  return response.json()
 }

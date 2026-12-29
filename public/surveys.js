@@ -72,16 +72,14 @@ const matchSurvey = (() => {
         ? "<h2>Attendance</h2><p>Confirm only players who attended. This action is final.</p>"
         : "<small>PLAY ID · " +
           code +
-          "</small><h2>" +
-          safe(player.username) +
-          '</h2><div class="pcRow"><b>Level ' +
+          '</small><div class="pcRow"><b>Level ' +
           (i + 1) +
           " · " +
           levels[i] +
           "</b><strong>" +
           xp +
           ' XP</strong></div><progress max="' +
-          ((steps[i + 1] || xp) - steps[i]) +
+          ((steps[i + 1] || xp + 1) - steps[i]) +
           '" value="' +
           (xp - steps[i]) +
           '"></progress><small>' +

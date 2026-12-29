@@ -1,3 +1,5 @@
+import {initProfile,profile} from '../lib/profile.js'
+let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
 let surveyReady
 import {partnerStats} from '../lib/partner.js'
@@ -27,7 +29,14 @@ export default async function handler(req,res){
       if(req.method!=='GET')return res.status(405).json({})
       return res.json(await partnerStats(query,owner))
     }
-    if(req.query.view==='surveys'){
+    if(req.query.view==='profile'||req.query.view==='surveys'){
+      await (profileReady??=initProfile(query).catch(err=>{profileReady=null;throw err}))
+      if(req.query.view==='profile'){
+        const [status,result]=await profile(query,user,req.method,req.body||{})
+        return res.status(status).json(result)
+      }
+      const [details]=await query('select display_name from slotzo_private.player_details where account=$1',[owner])
+      user.username=details?.display_name||(user.username.startsWith('google-')?'Player':user.username)
       await (surveyReady??=initHub(query).then(()=>initSurveys(query)).catch(err=>{surveyReady=null;throw err}))
       const [status,result]=await sql.begin(tx=>surveys((q,args=[])=>tx.unsafe(q,args),user,req.method,req.body||{}))
       return res.status(status).json(result)

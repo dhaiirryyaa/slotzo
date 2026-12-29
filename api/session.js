@@ -1,3 +1,4 @@
+import {rememberGoogle} from '../lib/profile.js'
 import {isPartner} from '../lib/partner.js'
 import {initVenues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
@@ -71,6 +72,7 @@ export default async function handler(req,res){
     if(action==='mobileGoogle'&&(!valid(challenge)||identity.nonce!==challenge))return fail(401,'Invalid sign-in request.')
     const [player]=await sql`insert into slotzo_private.google_accounts(subject) values(${identity.sub}) on conflict(subject) do update set subject=excluded.subject returning id`
     account=player.id
+    await rememberGoogle((q,args=[])=>sql.unsafe(q,args),account,identity)
     if(action==='mobileGoogle'){
       const code=randomBytes(32).toString('hex')
       await sql`delete from slotzo_private.mobile_codes where expires<=now()`
