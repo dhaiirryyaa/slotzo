@@ -139,8 +139,8 @@
 }
 .phone nav button {
   min-width: 0;
-  flex: 1 1 auto;
-  font-size: clamp(9px, 2.6vw, 11px);
+  flex: 1 1 0;
+  font-size: clamp(8.5px, 2.55vw, 10.5px);
 }
 .phone .tools {
   gap: 3px;
@@ -174,8 +174,8 @@
   }
   nav button {
     min-width: 0;
-    flex: 1 1 auto;
-    font-size: clamp(9px, 2.6vw, 12px);
+    flex: 1 1 0;
+    font-size: clamp(8.5px, 2.55vw, 11px);
   }
 }
 @media (max-width: 355px) {
@@ -522,13 +522,57 @@ body[data-mobile] > main {
   font-size: 13px;
 }
 .phone nav {
-  padding: 5px 4px;
+  padding: 5px;
+  gap: 2px;
+  align-items: stretch;
   margin: 4px 8px max(9px, env(safe-area-inset-bottom));
   border: 1px solid var(--line);
+  border-radius: 28px;
 }
 .phone nav button {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 54px;
-  gap: 5px;
+  padding: 8px 2px;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  border-radius: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1050px) {
+  nav {
+    padding: 5px;
+    gap: 2px;
+    align-items: stretch;
+    border-radius: 28px;
+  }
+  nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 54px;
+    padding: 8px 2px;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    white-space: nowrap;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-size: clamp(8.5px, 2.55vw, 11px);
+    border-radius: 22px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  nav svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
 }
 .phone nav svg {
   height: 20px;
