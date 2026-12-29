@@ -395,3 +395,44 @@ dialog.identityEditor input:not([hidden]) {
   padding: 4px 6px;
   font-size: 14px;
 }
+
+.profileToast {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
+  background: #101829;
+  color: #fff;
+  border: 1px solid #2c3749;
+  box-shadow: 0 10px 28px #00000038;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.profileToastText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profileToastText strong {
+  color: #c1fa43;
+}
+.profileToastBtn {
+  background: #c1fa43;
+  color: #101829;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.profileToastClose {
+  color: #aab2bf;
+  padding: 4px 6px;
+  font-size: 14px;
+}

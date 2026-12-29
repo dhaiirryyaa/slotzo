@@ -8,7 +8,7 @@ const playerDetails = (() => {
     ["phone", "Phone", "tel", "Mobile number"],
   ];
   const api = (b) => mobileApi("?view=profile", b);
-  let cached, pending;
+  let cached, pending, dismissed = false;
   const missing = (p) =>
     fields
       .filter(([key]) => !String(p?.[key] || "").trim())
@@ -28,59 +28,71 @@ const playerDetails = (() => {
     }
     return pending;
   }
-  function updateHomeBanner(p) {
-    const existing = root.querySelector(".profilePrompt");
-    if (isComplete(p)) {
-      if (existing) existing.remove();
+  function removeToast() {
+    const old = document.querySelector(".profileToast");
+    if (old) old.remove();
+  }
+  function showToast(p) {
+    if (isComplete(p) || dismissed) {
+      removeToast();
       return;
     }
     const left = missing(p);
     const done = fields.length - left.length;
-    const card = existing || document.createElement("section");
-    card.className = "profilePrompt";
-    card.innerHTML =
-      '<div class="profilePromptHead"><div><small>PROFILE INCOMPLETE · ' +
+    const bar = document.querySelector(".profileToast") || document.createElement("div");
+    bar.className = "profileToast";
+    bar.setAttribute("role", "status");
+    bar.innerHTML =
+      '<span class="profileToastText"><strong>Complete your profile</strong> · ' +
       done +
       "/" +
       fields.length +
-      '</small><h3>Complete your profile</h3><p>Add ' +
-      safe(left.join(", ")) +
-      ' to finish setting up your SlotZo account.</p></div><button type="button" class="cta">Complete now</button></div><progress value="' +
-      done +
-      '" max="' +
-      fields.length +
-      '"></progress>';
-    card.querySelector("button").onclick = () =>
-      edit(p, (next) => {
-        cached = next;
-        updateHomeBanner(next);
-      }, { required: true });
-    if (!existing) {
-      const search = root.querySelector(".search");
-      if (search) search.insertAdjacentElement("afterend", card);
-      else root.prepend(card);
-    }
+      ' done</span><button type="button" class="profileToastBtn">Complete →</button><button type="button" class="profileToastClose" aria-label="Dismiss">✕</button>';
+    bar.querySelector(".profileToastBtn").onclick = () => {
+      if (ownerLogin) {
+        edit(p, (next) => {
+          cached = next;
+          showToast(next);
+        });
+      } else {
+        removeToast();
+        mobileTab(4);
+      }
+    };
+    bar.querySelector(".profileToastClose").onclick = () => {
+      dismissed = true;
+      bar.remove();
+    };
+    if (!bar.isConnected) document.body.append(bar);
   }
-  function ensureHome() {
-    if (ownerLogin || !window.player) return;
+  function checkBanner() {
+    if (!window.player) return;
+    if (!ownerLogin && mobileIndex === 4) {
+      removeToast();
+      return;
+    }
     load()
       .then((p) => {
-        if (mobileIndex !== 0 || ownerLogin) return;
-        updateHomeBanner(p);
-        if (!isComplete(p) && !document.querySelector("dialog.identityEditor[open]")) {
-          edit(
-            p,
-            (next) => {
-              cached = next;
-              updateHomeBanner(next);
-            },
-            { required: true },
-          );
-        }
+        if (!ownerLogin && mobileIndex === 4) return removeToast();
+        showToast(p);
       })
       .catch(() => {});
   }
+  function ensureHome() {
+    checkBanner();
+  }
+  function openEditor() {
+    load(true)
+      .then((p) =>
+        edit(p, (next) => {
+          cached = next;
+          showToast(next);
+        }),
+      )
+      .catch(() => {});
+  }
   function mount() {
+    removeToast();
     const card = document.createElement("section");
     card.className = "playerIdentity";
     root.prepend(card);
@@ -127,8 +139,7 @@ const playerDetails = (() => {
         img.onload = () => card.querySelector(".face").replaceChildren(img);
         img.src = p.photo;
       }
-      card.querySelector("button").onclick = () =>
-        edit(p, render, { required: incomplete });
+      card.querySelector("button").onclick = () => edit(p, render);
     }
     load(true)
       .then(render)
@@ -140,19 +151,12 @@ const playerDetails = (() => {
         };
       });
   }
-  function edit(p, render, opts = {}) {
+  function edit(p, render) {
     if (document.querySelector("dialog.identityEditor[open]")) return;
-    const mustComplete = !!opts.required && !isComplete(p);
     const d = document.createElement("dialog");
     d.className = "identityEditor";
     d.innerHTML =
-      '<form><h2>' +
-      (mustComplete ? "Complete your profile" : "Edit profile") +
-      '</h2><p>' +
-      (mustComplete
-        ? "Please fill in all your details once to continue using SlotZo. Contact details stay private."
-        : "Your display name appears in rating requests. Contact details stay private.") +
-      '</p><div class="photoEdit"><label>Choose photo<input hidden type="file" accept="image/jpeg,image/png,image/webp"></label><button type="button">Remove photo</button></div>' +
+      '<form><h2>Edit profile</h2><p>Your display name appears in rating requests. Contact details stay private.</p><div class="photoEdit"><label>Choose photo<input hidden type="file" accept="image/jpeg,image/png,image/webp"></label><button type="button">Remove photo</button></div>' +
       fields
         .map(
           ([key, title, type, hint]) =>
@@ -165,16 +169,13 @@ const playerDetails = (() => {
             '" placeholder="' +
             hint +
             '" ' +
-            (mustComplete || key === "display_name" ? "required " : "") +
-            (key === "display_name" ? 'maxlength="48"' : 'maxlength="160"') +
+            (key === "display_name"
+              ? 'required maxlength="48"'
+              : 'maxlength="160"') +
             "></label>",
         )
         .join("") +
-      '<output role="alert"></output><footer>' +
-      (mustComplete ? "" : '<button type="button">Cancel</button>') +
-      '<button type="submit">' +
-      (mustComplete ? "Save & continue" : "Save changes") +
-      "</button></footer></form>";
+      '<output role="alert"></output><footer><button type="button">Cancel</button><button type="submit">Save changes</button></footer></form>';
     document.body.append(d);
     const f = d.querySelector("form"),
       file = f.querySelector("[type=file]"),
@@ -182,10 +183,6 @@ const playerDetails = (() => {
       msg = f.querySelector("output");
     for (const [k] of fields) f.elements[k].value = p[k] || "";
     let photo;
-    let completedSave = false;
-    if (mustComplete) {
-      d.addEventListener("cancel", (e) => e.preventDefault());
-    }
     file.onchange = async () => {
       const selected = file.files[0];
       if (!selected) return;
@@ -223,18 +220,9 @@ const playerDetails = (() => {
       file.value = "";
       msg.textContent = "Photo will be removed";
     };
-    const cancelBtn = f.querySelector("footer button[type=button]");
-    if (cancelBtn) cancelBtn.onclick = () => d.close();
+    f.querySelector("footer button").onclick = () => d.close();
     f.onsubmit = async (e) => {
       e.preventDefault();
-      if (mustComplete) {
-        const values = Object.fromEntries(new FormData(f));
-        const left = missing(values);
-        if (left.length) {
-          msg.textContent = "Please fill in: " + left.join(", ");
-          return;
-        }
-      }
       save.disabled = true;
       try {
         const next = await api({
@@ -242,13 +230,9 @@ const playerDetails = (() => {
           photo,
         });
         cached = next;
+        if (isComplete(next)) removeToast();
+        else showToast(next);
         render(next);
-        if (mustComplete && !isComplete(next)) {
-          msg.textContent = "Please fill in all fields to continue.";
-          save.disabled = false;
-          return;
-        }
-        completedSave = true;
         d.close();
         matchSurvey.refresh(false);
       } catch (err) {
@@ -256,13 +240,8 @@ const playerDetails = (() => {
         save.disabled = false;
       }
     };
-    d.onclose = () => {
-      d.remove();
-      if (mustComplete && !completedSave && !isComplete(cached || p)) {
-        edit(cached || p, render, opts);
-      }
-    };
+    d.onclose = () => d.remove();
     d.showModal();
   }
-  return { mount, ensureHome, isComplete };
+  return { mount, ensureHome, checkBanner, openEditor, isComplete };
 })();

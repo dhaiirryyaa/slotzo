@@ -109,6 +109,7 @@ function mobileTab(i){
    hub.header(i)
    if(i>=5){matchSurvey.start();return hub.open(i)}
  }
+ if(typeof playerDetails!=='undefined')playerDetails.checkBanner()
  if(i===9)partnerAnalytics()
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
@@ -175,7 +176,7 @@ async function mobileHome(){
     if(!player.guest&&e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
   }
   hub.home()
-  if(!ownerLogin&&typeof playerDetails!=='undefined')playerDetails.ensureHome()
+  if(typeof playerDetails!=='undefined')playerDetails.checkBanner()
   directoryData.get().then(rows=>{
     if(key!==generation||rows===data)return
     listings=rows
