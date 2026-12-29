@@ -847,3 +847,9 @@ sport-fact .factMask{overflow:hidden}
 .dark sport-fact small{color:#abc0ce}
 sport-fact{contain:inline-size;width:100%;container-type:inline-size}
 sport-fact>span{font-size:clamp(10px,4.3cqi,16px)}
+.bookingWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(3px,1vw,9px);margin:14px 0 20px}
+.bookingWeek button{padding:12px 0;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:clamp(10px,2.8vw,14px);color:inherit}
+.bookingWeek strong{display:block;font-size:17px;margin-top:4px}
+.bookingWeek button[aria-pressed=true]{background:#152721;color:#c1fc43}
+.venueDue{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#152721;color:#fff;border-radius:16px;padding:17px}
+.venueDue small{color:#c1fc43}

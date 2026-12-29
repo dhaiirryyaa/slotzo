@@ -271,6 +271,19 @@ function watchMobile(path,draw){
  }
  update()
 }
+function venueContact(b){
+ if(!/^\d{10}$/.test(b.phone))return ''
+ if(androidShell)return '<p style="user-select:text">'+safe(b.address)+' · +91 '+b.phone+'</p>'
+ return '<div class="actions"><a class="chip" href="tel:+91'+b.phone+'">Call venue</a>'+
+ '<a class="chip" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(b.name+', '+b.address)+'">Directions ↗</a></div>'
+}
+function bookingWeek(index,date){
+ const first=Math.max(0,Math.min(359,Math.round((Date.parse(date)-Date.parse(day()))/86400000)-2))
+ return '<div class="bookingWeek" aria-label="Select day">'+Array.from({length:7},(_,i)=>{
+   const d=day(first+i),name=d===day()?'Today':new Date(d+'T12:00:00Z').toLocaleDateString('en-IN',{weekday:'short',timeZone:'Asia/Kolkata'})
+   return '<button aria-pressed="'+(date===d)+'" onclick="mobileSchedule('+index+',&quot;'+d+'&quot;)">'+name+'<strong>'+d.slice(-2)+'</strong></button>'
+ }).join('')+'</div>'
+}
 async function mobileBookings(owner){
  const key=++generation
  root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<div id="stream">'+rally+'</div>'
@@ -290,8 +303,8 @@ async function mobileBookings(owner){
    if(b.pending)controls+=btn('Check payment',`checkout('verify',${args})`)+btn('Close unpaid checkout',`checkout('stop',${args})`)
    else controls+=btn('Cancel reservation',`mobileChange('cancel',${args})`)
   }
-  return '<article class="panel"><h3>'+safe(b.name)+'</h3>'+(b.reference?'<small style="overflow-wrap:anywhere">Booking ID · '+safe(b.reference)+'</small>':'')+'<p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+controls+'</article>'
- }).join(''))
+  return '<article class="panel"><h3>'+safe(b.name)+'</h3>'+(b.reference?'<small style="overflow-wrap:anywhere">Booking ID · '+safe(b.reference)+'</small>':'')+'<p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+(!owner?venueContact(b):'')+controls+'</article>'
+ }).join('')||'<section class="panel"><h3>No upcoming reservations</h3><p>Confirmed bookings and pending requests will appear here.</p></section>')
 }
 async function checkout(action,venue,date,hour){
  if(action==='stop'&&!confirm('Close checkout? Your reservation will remain until you cancel it.'))return
@@ -320,7 +333,7 @@ function mobileSchedule(index,date=day(),selected=null){
  const v=listings[index],owner=mobileIndex===3
  if(owner)return ownerDesk(index,date)
  if(!player.guest)hub.visit(v.id)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+'<div id="stream">'+rally+'</div>'
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+bookingWeek(index,date)+'<div id="stream">'+rally+'</div>'
  if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  const stream=root.querySelector('#stream')
@@ -329,11 +342,15 @@ function mobileSchedule(index,date=day(),selected=null){
  function drawHours(rows,requestHours){
    const available=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00'))
    const choices=owner||!requestHours?[]:requestHours(v.hours,date).filter(h=>future(date,String(h).padStart(2,'0')+':00')&&!rows.some(b=>b.hour===h))
-   const instant=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join('')
-   if(owner)return instant||'<p>No upcoming slots. Select a future time range above to publish availability.</p>'
+   const instant=available.map(b=>{
+     const label=b.hour+':00'
+     if(b.request_status)return btn(label+' · '+(b.request_status==='pending'?'Awaiting approval':'Request declined'),'mobileTab(2)','chip wideBtn')
+     if(b.booked)return b.mine?btn(label+' · Your booking','mobileTab(2)','chip wideBtn'):'<p>'+label+' · Booked</p>'
+     return btn((selected===b.hour?'Confirm slot · ':'Reserve ')+label,`mobileChange('book','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn active')
+   }).join('')
    const prompt=choices.length?'<section class="panel"><h3>Request a time</h3><p>These hours need venue approval. A request does not reserve the court.</p><div class="actions">'+choices.map(h=>btn('Request '+h+':00',`mobileChange('request','${v.id}','${date}',${h},${v.price},${index})`,selected===h?'chip active':'chip')).join('')+'</div></section>':''
    return (instant||'<p>No instant bookings available for this date.</p>')+prompt+
-    (!choices.length&&!available.some(b=>!b.booked)?'<p>Try another date or contact the venue.</p>'+btn('Tomorrow',`mobileSchedule(${index},day(1))`)+'<a class="chip" href="tel:'+safe(v.phone)+'">Call venue</a>':'')
+    (!choices.length&&!available.some(b=>!b.booked)?'<p>Try another date or contact the venue.</p>'+(date<day(365)?btn('Next day',`mobileSchedule(${index},day(${Math.round((Date.parse(date)-Date.parse(day()))/86400000)+1}))`):'')+'<a class="chip" href="tel:'+safe(v.phone)+'">Call venue</a>':'')
  }
  let calculator
  hours.then(m=>{calculator=m.requestHours;if(stream.isConnected&&latest)stream.innerHTML=drawHours(latest,calculator)}).catch(()=>{})
@@ -363,7 +380,7 @@ async function mobileChange(action,venue,date,hour,price,index){
    const key=generation
    popup('<small>REVIEW RESERVATION</small><h2>'+safe(v?.name||'Venue booking')+'</h2>'+
     '<p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST<br>1 hour · ₹'+price+'</p>'+
-    '<p>Payment is due to the venue. Confirming reserves the slot and shares your username with the owner.</p>'+
+    '<div class="venueDue"><strong>Pay at venue · ₹'+price+'</strong><small>₹0 charged now</small></div><p>Confirming reserves the slot and shares your username with the owner.</p>'+
     (v?.info?.policy?'<p>Cancellation · '+safe(v.info.policy)+'</p>':'')+
     '<p role="alert" id="reservationStatus"></p><button class="cta" id="placeBooking">Confirm reservation · ₹'+price+'</button>')
    dlg.querySelector('#placeBooking').onclick=async e=>{
@@ -376,7 +393,7 @@ async function mobileChange(action,venue,date,hour,price,index){
        if(!receipt.reference)throw Error()
        if(key!==generation)return
        mobileTab(2)
-       popup('<small>RESERVATION CONFIRMED</small><h2>'+safe(receipt.name)+'</h2><p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p><p>Booking ID<br><code style="overflow-wrap:anywhere">'+safe(receipt.reference)+'</code></p><p>₹'+receipt.amount+' due · Arrange payment with the venue.</p>'+btn('View reservations','dlg.close()','cta'))
+       popup('<small>RESERVATION CONFIRMED</small><h2>'+safe(receipt.name)+'</h2><p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p><p>Booking ID<br><code style="overflow-wrap:anywhere">'+safe(receipt.reference)+'</code></p><p>₹'+receipt.amount+' due at the venue.</p>'+venueContact(receipt)+btn('View reservations','dlg.close()','cta'))
      }catch(err){
        if(button.isConnected){
          button.remove()
