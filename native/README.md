@@ -89,3 +89,23 @@ Run ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug from nati
 5. Run concurrent booking attempts with different accounts against a single slot. Verify one succeeds. Test cancellation, rebooking and a repeated cancellation. Run provider-specific, device and Realtime tests before connecting any real users.
 
 For a future migration, reconcile the legacy Google identity map and username-based accounts with Supabase Auth UUIDs. Migrate only after verifying account ownership. Backfill media, slots, active bookings and payment records with an audited mapping. Freeze writes during reconciliation and cut over to a single authoritative reservation system before enabling native booking.
+
+## Play ID pilot
+
+Apply the existing venue migration first and then [001_slotzo_player_ecosystem.sql](supabase/migrations/001_slotzo_player_ecosystem.sql) to an isolated Supabase project. The new migration creates public tables including users and bookings. Review any same-name tables before applying it to another project. Run `node test/player.mjs` from the repo root for a disposable local test. Open My Play ID in Android :app or Play ID in the SwiftUI toolbar after signing in. The installed WebView build uses separate authentication.
+
+### Attendance operations
+
+Use a trusted database operator after checking the roster and verifying attendance. All roster, present and recognized arrays contain Supabase Auth UUIDs. The booker is automatically included in the roster. Pass only additional participants as guests. Pass an empty recognition array unless sportsmanship was independently verified.
+
+- For a native booking call `sz_internal.verify_native(reservation, guests, present, recognized)`.
+- For the live venue calendar, verify ownership of both accounts first and insert the verified pair into `sz_internal.account_links(account,user_id)`. The adapter assumes the calendar and mapping are in the same database. Call `sz_internal.verify_calendar(venue, day, hour, guests, present, recognized)` with IST day and hour.
+- The older numeric venue table lacks a dependable sport and completion record. Leave it excluded until the source can supply both. Never infer attendance from payment or time alone.
+
+Both adapters finalize a one-hour game atomically. The first accepted roster is final. For other integrations, insert the completed booking and individual attendance in one transaction and call `complete_booking_rewards` before commit. Use compensating ledger entries for corrections. Do not expose these operations to mobile roles.
+
+### Rules and limits
+
+The rules row sets Monday-based IST weeks, a three-game weekly target, one engagement point per game and a 72-hour rating window. Keep ten increasing thresholds starting at zero. New thresholds apply on the next XP entry. Skill uses a two-vote prior centered at 2.5 with a 90-day exponential decay. Three prior maximum ratings in the opposite direction over 30 days flag another maximum for review. PlayCred summarizes approved conduct after three submissions. PlayRank currently orders public players by lifetime verified games. Squad details and invitations are read-only. Keep snapshots private and recheck profile visibility when adding future rank scopes. Use a canonical sport ID across sources.
+
+Android retries queued ratings through WorkManager. iOS retries while Play ID is open and on refresh. Both store snapshots per account. Realtime is supplemented by a one-minute refresh. Before rollout, exercise two test accounts against staging, verify offline submissions and reconnect, and test the full SwiftData build with Xcode. No production account mapping, approval workflow or historical awards are installed by these files.

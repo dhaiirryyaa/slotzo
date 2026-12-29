@@ -31,6 +31,7 @@ import Supabase
                 ), endpoint: session.auth.endpoint)
                 .id(id)
                 .toolbar {
+                    NavigationLink("Play ID") { PlayIDProfileView(client: session.auth.client, user: id).id(id) }
                     Button("Sign out") {
                         Task { await session.perform { try await session.auth.signOut() } }
                     }

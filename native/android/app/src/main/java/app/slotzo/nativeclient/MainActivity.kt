@@ -25,6 +25,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val auth by viewModels<AuthViewModel>()
+    private val player by viewModels<PlayerViewModel>()
     private val configured get() = BuildConfig.SUPABASE_URL.startsWith("https://") &&
         BuildConfig.SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_")
 
@@ -48,7 +49,10 @@ class MainActivity : ComponentActivity() {
                         val id = session.account
                         when {
                             session.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                            id != null -> key(id) { FeedScreen(id,auth::signOut,cover = { venue ->
+                            id != null -> key(id) {
+                                var play by remember { mutableStateOf(false) }
+                                TextButton({ play = !play }) { Text(if (play) "Back to venues" else "My Play ID") }
+                                if (play) PlayIDProfileScreen(id,player) else FeedScreen(id,auth::signOut,cover = { venue ->
                                 venue.coverPath?.let {
                                     BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/sz-covers/" + it
                                 }

@@ -27,6 +27,8 @@ private val Context.preferences by preferencesDataStore("slotzo_preferences")
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+    @Provides @Singleton fun players(@ApplicationContext context: Context) =
+        Room.databaseBuilder(context, PlayerDatabase::class.java, "play-id.db").build().players()
     @Provides @Singleton
     fun supabase(vault: SessionVault): SupabaseClient =
         createSupabaseClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_PUBLISHABLE_KEY) {

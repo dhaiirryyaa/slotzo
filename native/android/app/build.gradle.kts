@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.hilt)
     ksp(libs.hilt.compiler)
     implementation(libs.room)
+    implementation(libs.work)
     ksp(libs.room.compiler)
     implementation(libs.datastore)
     implementation(libs.auth)
