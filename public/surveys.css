@@ -397,42 +397,75 @@ dialog.identityEditor input:not([hidden]) {
 }
 
 .profileToast {
-  position: fixed;
-  top: max(12px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9998;
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: calc(100vw - 24px);
-  padding: 8px 10px 8px 16px;
-  border-radius: 999px;
-  background: #101829;
-  color: #fff;
-  border: 1px solid #2c3749;
-  box-shadow: 0 10px 28px #00000038;
-  font: 600 13px/1.2 system-ui, sans-serif;
-  white-space: nowrap;
+  gap: 8px;
+  flex: none;
+  width: min(1180px, calc(100% - 28px));
+  margin: 6px auto 4px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px;
+  background: #f1fbd8;
+  color: #142611;
+  border: 1px solid #d2ea99;
+  font: 600 13px/1.2 Manrope, system-ui, sans-serif;
+}
+.dark .profileToast {
+  background: #1c2614;
+  color: #eaf5d6;
+  border-color: #3e5426;
 }
 .profileToastText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .profileToastText strong {
+  font-weight: 750;
+  color: inherit;
+}
+.profileToastText small {
+  font-size: 11px;
+  font-weight: 750;
+  color: #477a0e;
+  background: #e1f5b3;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.dark .profileToastText small {
   color: #c1fa43;
+  background: #2f421f;
 }
 .profileToastBtn {
-  background: #c1fa43;
-  color: #101829;
+  flex: none;
+  background: #101829;
+  color: #c1fa43;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
 }
+.dark .profileToastBtn {
+  background: #c1fa43;
+  color: #101829;
+}
 .profileToastClose {
-  color: #aab2bf;
+  flex: none;
+  color: #4b5c43;
   padding: 4px 6px;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1;
+}
+.dark .profileToastClose {
+  color: #a9bda0;
+}
+.phone .profileToast {
+  width: auto;
+  margin: 4px 14px 6px;
 }

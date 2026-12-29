@@ -43,11 +43,11 @@ const playerDetails = (() => {
     bar.className = "profileToast";
     bar.setAttribute("role", "status");
     bar.innerHTML =
-      '<span class="profileToastText"><strong>Complete your profile</strong> · ' +
+      '<span class="profileToastText"><strong>Complete your profile</strong> <small>' +
       done +
       "/" +
       fields.length +
-      ' done</span><button type="button" class="profileToastBtn">Complete →</button><button type="button" class="profileToastClose" aria-label="Dismiss">✕</button>';
+      '</small></span><button type="button" class="profileToastBtn">Complete</button><button type="button" class="profileToastClose" aria-label="Dismiss">✕</button>';
     bar.querySelector(".profileToastBtn").onclick = () => {
       if (ownerLogin) {
         edit(p, (next) => {
@@ -63,7 +63,11 @@ const playerDetails = (() => {
       dismissed = true;
       bar.remove();
     };
-    if (!bar.isConnected) document.body.append(bar);
+    if (!bar.isConnected) {
+      const top = document.querySelector(".appTop");
+      if (top) top.insertAdjacentElement("afterend", bar);
+      else document.body.prepend(bar);
+    }
   }
   function checkBanner() {
     if (!window.player || window.player.guest) return;
