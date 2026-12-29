@@ -40,6 +40,21 @@ window.slotzoBack=()=>{
  return false
 }
 const currentBuild=document.querySelector('meta[name=slotzo-build]').content
+let updateBannerShown=false
+function showUpdateBanner(){
+ if(updateBannerShown||document.querySelector('.updateBanner'))return
+ updateBannerShown=true
+ const bar=document.createElement('div')
+ bar.className='updateBanner'
+ bar.setAttribute('role','status')
+ bar.innerHTML='<span>New update available</span><button type="button" class="refreshBtn">Refresh</button><button type="button" class="dismissBtn" aria-label="Dismiss">✕</button>'
+ bar.querySelector('.refreshBtn').onclick=()=>{
+  if(window.player)sessionStorage.setItem('resumeTab'+location.pathname+location.search,String(mobileIndex))
+  location.reload()
+ }
+ bar.querySelector('.dismissBtn').onclick=()=>bar.remove()
+ document.body.append(bar)
+}
 async function checkInterface(){
  if(document.hidden||currentBuild==='development')return
  try{
@@ -47,13 +62,10 @@ async function checkInterface(){
   if(!response.ok)return
   const {build}=await response.json()
   if(!build||build===currentBuild||document.hidden)return
-  if(document.querySelector('dialog[open],.ownerForm,main input:focus,main select:focus,#login .enter:disabled'))return
-  if(!window.player&&[...document.querySelectorAll('#login input')].some(input=>input.value))return
-  if(window.player)sessionStorage.setItem('resumeTab'+location.pathname+location.search,String(mobileIndex))
-  location.reload()
+  showUpdateBanner()
  }catch{}
 }
-setInterval(checkInterface,60000)
+setInterval(checkInterface,180000)
 document.addEventListener('visibilitychange',checkInterface)
 // Only cache discovery data for this document. Booking, payment and calendar
 // requests always go to the server. Replacing an entry detaches old requests.
@@ -163,6 +175,7 @@ async function mobileHome(){
     if(!player.guest&&e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
   }
   hub.home()
+  if(!ownerLogin&&typeof playerDetails!=='undefined')playerDetails.ensureHome()
   directoryData.get().then(rows=>{
     if(key!==generation||rows===data)return
     listings=rows
