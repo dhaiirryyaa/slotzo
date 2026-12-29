@@ -1,3 +1,6 @@
+import {buildSync} from 'esbuild'
+buildSync({entryPoints:['loading/facts.jsx'],bundle:true,format:'esm',jsx:'automatic',
+  minify:true,outfile:'public/fact-motion.js',logLevel:'error'})
 import {readFileSync,writeFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 const build=randomUUID()

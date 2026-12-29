@@ -139,10 +139,10 @@ async function openNativeVenue(id){
  }catch{if(key===generation)alert('Connect to the internet to check live slots.')}
 }
 function venueSkeleton(){
- return '<div class="szSkeleton" role="status" aria-label="Fetching venues">'+
+ return '<div class="szSkeleton" role="status" aria-label="Fetching venues"><sport-fact></sport-fact>'+
    '<div aria-hidden="true"><i></i><b></b><b></b><b></b></div>'.repeat(3)+'</div>'
 }
-const rally='<span class="szRally" role="status" aria-label="Fetching details"><i></i></span>'
+const rally='<span class="szRally" role="status" aria-label="Fetching details"><i></i></span><sport-fact></sport-fact>'
 async function mobileHome(){
  const key=generation
  root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed">'+venueSkeleton()+'</div>'+partnerLink()

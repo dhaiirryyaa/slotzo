@@ -9,6 +9,7 @@
       window.startSession=fetch('/api/session',{cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
         .then(response=>response.ok?response.json():null).catch(()=>null)
     </script>
+    <script async src="facts.js"></script>
     <link rel="icon" href="court.svg" />
     <title>Slotzo • Bengaluru sports & experiences</title>
     <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
@@ -35,7 +36,7 @@
       .browsing .appTop .chip{font-size:13px;padding:10px 12px;white-space:nowrap}
       @media(max-width:400px){.browsing .appTop .chip{padding:8px;font-size:12px}.browsing .wordmark{font-size:19px}}
     </style>
-    <div class="launchMark" role="status" aria-label="Opening SlotZo"><img src="/court.svg" alt=""><b>SlotZo<span>.</span></b><i></i></div>
+    <div class="launchMark" role="status" aria-label="Opening SlotZo"><img src="/court.svg" alt=""><b>SlotZo<span>.</span></b><i></i><sport-fact></sport-fact></div>
     <div class="appTop">
       <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
       <a id="partnerEntry" class="chip active" href="/?owner=1">Partner with us</a>

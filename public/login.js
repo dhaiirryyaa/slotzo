@@ -25,6 +25,7 @@ function enterSite(player){
    document.body.classList.add('browsing')
  }
  if(!player.account){
+   document.querySelector('.launchMark')?.remove()
    document.body.classList.remove('checkingSession')
    if(player.googleClientId)loadGoogle(player.googleClientId)
    return
@@ -38,7 +39,7 @@ function enterSite(player){
  form.reset()
  const script=document.createElement('script')
  script.src=document.body.dataset.mobile?'/app.js?v='+currentBuild:document.body.dataset.owner?'/venues.js':'/app.js'
- script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked','checkingSession')}
+ script.onload=()=>{document.querySelector('.launchMark')?.remove();document.querySelector('#entry').remove();document.body.classList.remove('locked','checkingSession')}
  script.onerror=()=>{document.body.classList.remove('checkingSession');noticeBox.textContent='Could not load the site. Refresh to retry.'}
  document.body.append(script)
 }

@@ -9,6 +9,7 @@
       window.startSession=fetch('/api/session',{cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
         .then(response=>response.ok?response.json():null).catch(()=>null)
     </script>
+    <script async src="facts.js"></script>
     <link rel="icon" href="court.svg" />
     <title>SlotZo · Android preview</title>
     <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
