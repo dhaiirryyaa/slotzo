@@ -4,7 +4,6 @@ import {initVenues,venues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
 import {OAuth2Client} from 'google-auth-library'
 import {randomBytes} from 'node:crypto'
-import {init} from '../lib/bookings.js'
 import {sameOrigin,clientIp} from '../lib/security.js'
 let venueReady
 async function accountInfo(player){
@@ -99,14 +98,9 @@ export default async function handler(req,res){
   }
   if(!account)throw Error()
   const token=setSession(res)
-  await init((q,args=[])=>sql.unsafe(q,args))
   await sql.begin(async tx=>{
     await tx`delete from slotzo_private.sessions where expires<now() or token=${digest(req.cookies?.[cookie]||'')}`
     await tx`insert into slotzo_private.sessions values(${token},${account},${username},now()+interval '7 days')`
-    const previous=req.cookies?.['__Host-slotzo']
-    if(signup && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(previous)){
-      await tx`update slotzo_private.bookings set owner=${account} where owner=${previous} and not exists(select 1 from auth.users where id=${previous}) and not exists(select 1 from slotzo_private.google_accounts where id=${previous})`
-    }
   })
   return res.json(await accountInfo({account,username}))
  }catch{return fail(503,'Sign-in service unavailable. Please try again shortly.')}

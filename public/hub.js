@@ -689,7 +689,7 @@ const hub = (() => {
           .filter(
             (i) =>
               categories[i].toLowerCase().includes(q) ||
-              (i === 4 && (list.length || "paintball rr nagar".includes(q))),
+              (i === 4 && list.length),
           );
     $("#results").innerHTML =
       show
@@ -698,14 +698,7 @@ const hub = (() => {
             (i === 4 && !q ? "" : row(safe(categories[i]))) +
             (i === 4
               ? (!q ? weekend() : "") +
-                cards(q === "activities" ? listings.filter(local) : list) +
-                ("paintball rr nagar".includes(q) && "rr nagar".includes(area())
-                  ? '<article class="panel">' +
-                    paintCover() +
-                    "<h3>BattleGrid Paintball</h3><p>RR Nagar · Demo only</p>" +
-                    btn("Preview", "details(10)") +
-                    "</article>"
-                  : "")
+                cards(q === "activities" ? listings.filter(local) : list)
               : "<p>Coming soon · Awaiting verified partners in Bengaluru.</p>"),
         )
         .join("") || "<p>No matches in this area.</p>";
@@ -1339,7 +1332,7 @@ const hub = (() => {
         ? "Paid"
         : b.pending
           ? "Payment pending"
-          : "Payment unverified";
+          : "Reserved · Payment due";
     return (
       '<article class="panel"><small>' +
       status +
@@ -1355,7 +1348,7 @@ const hub = (() => {
       (b.cancelled ? "Original price" : "Booking amount") +
       " · ₹" +
       b.amount +
-      "<br>Booked by @" +
+      (b.reference ? "<br>Booking ID · " + safe(b.reference) : "") + "<br>Booked by @" +
       safe(b.guest) +
       "</p>" +
       (b.cancelled

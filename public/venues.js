@@ -1,6 +1,6 @@
 const ownerMode=!!document.body.dataset.owner
 const root=document.querySelector('main')
-const sportsList=['Badminton','Football','Cricket','Tennis','Basketball','Swimming','Volleyball','Table Tennis','Pickleball','Other']
+const sportsList=['Badminton','Football','Cricket','Tennis','Basketball','Swimming','Volleyball','Table Tennis','Pickleball','Paintball','Other']
 const covers=[6,2,3,7,4,5,8,9,7,1]
 const escapeText=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 let listings=[]

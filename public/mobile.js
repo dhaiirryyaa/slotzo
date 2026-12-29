@@ -193,9 +193,6 @@ function saveListed(i){
  toggle('savedListings',listings[i].id)
  mobileFeed()
 }
-function paintCover(){
- return '<span class="paintCover">'+icon('crosshair')+'<strong>Paintball</strong></span>'
-}
 function mobileFeed(){
  const term=root.querySelector('input').value.toLowerCase().trim(),area=hub.area()
  root.querySelectorAll('.sportRail button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent.toLowerCase()===term)))
@@ -206,9 +203,6 @@ function mobileFeed(){
   if(!v.area.toLowerCase().includes(area)||(mobileSaved&&!liked)||![v.name,v.sport,v.area].join(' ').toLowerCase().includes(term))return ''
   return `<article class="card courtCard">${venueGallery(v,i,true)}<span class="sportBadge">${safe(v.sport)}</span><button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${icon('clock')}${safe(v.hours)}</p><small class="slotNote">${hub.next(v)}</small><div class="row"><span>₹${v.price} <small>/ hour</small></span><small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
  }).join('')
- if('rr nagar'.includes(area)&&!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
-  items+='<article class="card"><button onclick="details(10)">'+paintCover()+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
- }
  root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+(player.guest?'':btn('Change area','hub.settings()'))+'</div>')+'</div>'
  hub.extras(term,mobileSaved)
  paint()
@@ -286,12 +280,12 @@ async function mobileBookings(owner){
   const args=`'${b.venue}','${b.day}',${b.hour}`
   let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)
   if(!owner&&!b.paid){
-   if(mode)controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay'+(mode==='test'?' (test)':''),`checkout('pay',${args})`,'cta')
-   else controls+='<p>Online payment unavailable. Contact the venue to pay.</p>'
+   if(mode==="live")controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay',`checkout('pay',${args})`,'cta')
+   else controls+='<p>Payment due · Arrange payment with the venue.</p>'
    if(b.pending)controls+=btn('Check payment',`checkout('verify',${args})`)+btn('Close unpaid checkout',`checkout('stop',${args})`)
    else controls+=btn('Cancel reservation',`mobileChange('cancel',${args})`)
   }
-  return '<article class="panel"><h3>'+safe(b.name)+'</h3><p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+controls+'</article>'
+  return '<article class="panel"><h3>'+safe(b.name)+'</h3>'+(b.reference?'<small style="overflow-wrap:anywhere">Booking ID · '+safe(b.reference)+'</small>':'')+'<p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+controls+'</article>'
  }).join(''))
 }
 async function checkout(action,venue,date,hour){
@@ -311,14 +305,39 @@ async function checkout(action,venue,date,hour){
   mobileBookings(false)
  }catch(e){popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>')}
 }
+function slotHours(){
+ const hours=Array.from({length:24},(_,h)=>h)
+ const choices=(start,selected)=>hours.map(n=>'<option '+(n+start===selected?'selected':'')+' value="'+(n+start)+'">'+(n+start)+':00</option>').join('')
+ return '<div class="pair"><label>From (IST)<select id="slotStart">'+choices(0,7)+'</select></label><label>Until (IST)<select id="slotEnd">'+choices(1,8)+'</select></label></div><button class="cta" id="openHour">Open hourly slots</button><p role="status" id="slotFeedback"></p>'
+}
 function mobileSchedule(index,date=day(),selected=null){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
  if(!owner&&!player.guest)hub.visit(v.id)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">'+rally+'</div>'
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?slotHours():'')+'<small>Updates every 5 seconds</small><div id="stream">'+rally+'</div>'
  if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
- if(owner)root.querySelector('#openHour').onclick=()=>mobileChange('open',v.id,date,+root.querySelector('select').value,v.price,index)
+ if(owner){
+   const start=root.querySelector('#slotStart'),end=root.querySelector('#slotEnd'),status=root.querySelector('#slotFeedback')
+   start.onchange=()=>end.value=Number(start.value)+1
+   root.querySelector('#openHour').onclick=async e=>{
+     const hour=Number(start.value),endHour=Number(end.value)
+     if(endHour<=hour||!future(date,String(hour).padStart(2,'0')+':00')){
+       status.textContent='Select a future start time and a later end time.';return
+     }
+     if(!confirm('Offer '+date+' from '+hour+':00 to '+endHour+':00 IST at ₹'+v.price+' per hour? Existing slots stay unchanged.'))return
+     const button=e.currentTarget
+     button.disabled=true
+     try{
+       const result=await mobileApi('?view=calendar',{venue:v.id,action:'range',day:date,hour,endHour})
+       analyticsData.clear();hub.invalidate()
+       if(button.isConnected){
+         mobileSchedule(index,date)
+         root.querySelector('#slotFeedback').textContent=result.opened+' new hourly slot(s) opened.'
+       }
+     }catch(err){status.textContent=err.message;button.disabled=false}
+   }
+ }
  watchMobile('venue='+v.id+'&day='+date,rows=>rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join(''))
 }
 async function mobileChange(action,venue,date,hour,price,index){
@@ -327,11 +346,39 @@ async function mobileChange(action,venue,date,hour,price,index){
    location.assign('/?'+new URLSearchParams({login:'1',venue,date,hour}))
    return
  }
- if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'+(action==='book'?' ₹'+price+' · Unpaid. Your username will be shared with the owner.':'')))return
+ if(action==='book'){
+   const v=listings.find(item=>item.id===venue)
+   const key=generation
+   popup('<small>REVIEW RESERVATION</small><h2>'+safe(v?.name||'Venue booking')+'</h2>'+
+    '<p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST<br>1 hour · ₹'+price+'</p>'+
+    '<p>Payment is due to the venue. Confirming reserves the slot and shares your username with the owner.</p>'+
+    (v?.info?.policy?'<p>Cancellation · '+safe(v.info.policy)+'</p>':'')+
+    '<p role="alert" id="reservationStatus"></p><button class="cta" id="placeBooking">Confirm reservation · ₹'+price+'</button>')
+   dlg.querySelector('#placeBooking').onclick=async e=>{
+     const button=e.currentTarget
+     button.disabled=true
+     button.textContent='Reserving…'
+     try{
+       const receipt=await mobileApi('?view=calendar',{action,venue,day:date,hour,price})
+       analyticsData.clear();hub.invalidate()
+       if(!receipt.reference)throw Error()
+       if(key!==generation)return
+       mobileTab(2)
+       popup('<small>RESERVATION CONFIRMED</small><h2>'+safe(receipt.name)+'</h2><p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p><p>Booking ID<br><code style="overflow-wrap:anywhere">'+safe(receipt.reference)+'</code></p><p>₹'+receipt.amount+' due · Arrange payment with the venue.</p>'+btn('View reservations','dlg.close()','cta'))
+     }catch(err){
+       if(button.isConnected){
+         button.remove()
+         dlg.querySelector('#reservationStatus').textContent='Could not confirm this slot. Check My reservations before trying again.'
+       }
+     }
+   }
+   return
+ }
+ if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'))return
  const key=generation
  try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price});analyticsData.clear();hub.invalidate()}catch(e){alert(e.message);return}
  if(key===generation){
-  if(action==='book'||action==='cancel')mobileTab(2)
+  if(action==='cancel')mobileTab(2)
   else mobileSchedule(index,date)
  }
 }
