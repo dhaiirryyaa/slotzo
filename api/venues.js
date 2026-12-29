@@ -70,7 +70,7 @@ export default async function handler(req,res){
       return res.status(status).json(data)
     }
     const [status,data]=req.query.view==='calendar'
-      ?await calendar(query,user,req.method,req.method==='GET'?{...req.query,view:req.query.mode}:req.body||{})
+      ?req.method==='GET'?await calendar(query,user,'GET',{...req.query,view:req.query.mode}):await sql.begin(tx=>calendar((q,args=[])=>tx.unsafe(q,args),user,'POST',req.body||{}))
       :await venues(query,owner,req.method,req.body||{})
     res.status(status).json(data)
   }catch{res.status(503).json({})}

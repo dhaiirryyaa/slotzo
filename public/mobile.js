@@ -278,6 +278,11 @@ async function mobileBookings(owner){
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
+  if(b.request_id){
+    const act=(label,action)=>btn(label,`respondToRequest('${action}',${args},'${b.request_id}')`,'chip active')
+    return '<article class="panel"><small>'+(b.request_status==='declined'?'Request unavailable':owner?'Booking request':'Waiting for venue approval')+'</small><h3>'+safe(b.name)+'</h3><p>'+b.day+' · '+b.hour+':00 IST · ₹'+b.amount+(owner?' · @'+safe(b.guest):'')+'</p>'+
+     (owner?act('Approve booking','approve')+act('Decline','decline'):b.request_status==='pending'?act('Withdraw request','withdraw'):'')+'</article>'
+  }
   let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)
   if(!owner&&!b.paid){
    if(mode==="live")controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay',`checkout('pay',${args})`,'cta')
@@ -304,6 +309,11 @@ async function checkout(action,venue,date,hour){
   }
   mobileBookings(false)
  }catch(e){popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>')}
+}
+async function respondToRequest(action,venue,day,hour,requestId){
+ if(!confirm(({approve:'Confirm this booking',decline:'Decline this request',withdraw:'Withdraw this request'})[action]+' for '+day+' at '+hour+':00 IST?'))return
+ try{await mobileApi('?view=calendar',{action,venue,day,hour,requestId});analyticsData.clear();hub.invalidate();mobileTab(2)}
+ catch(e){alert(e.message)}
 }
 function slotHours(){
  const hours=Array.from({length:24},(_,h)=>h)
@@ -338,12 +348,39 @@ function mobileSchedule(index,date=day(),selected=null){
      }catch(err){status.textContent=err.message;button.disabled=false}
    }
  }
- watchMobile('venue='+v.id+'&day='+date,rows=>rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join(''))
+ const stream=root.querySelector('#stream')
+ const hours=import('/hours.js?v='+currentBuild)
+ let latest
+ function drawHours(rows,requestHours){
+   const available=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00'))
+   const choices=owner||!requestHours?[]:requestHours(v.hours,date).filter(h=>future(date,String(h).padStart(2,'0')+':00')&&!rows.some(b=>b.hour===h))
+   const instant=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join('')
+   if(owner)return instant||'<p>No upcoming slots. Select a future time range above to publish availability.</p>'
+   const prompt=choices.length?'<section class="panel"><h3>Request a time</h3><p>These hours need venue approval. A request does not reserve the court.</p><div class="actions">'+choices.map(h=>btn('Request '+h+':00',`mobileChange('request','${v.id}','${date}',${h},${v.price},${index})`,selected===h?'chip active':'chip')).join('')+'</div></section>':''
+   return (instant||'<p>No instant bookings available for this date.</p>')+prompt+
+    (!choices.length&&!available.some(b=>!b.booked)?'<p>Try another date or contact the venue.</p>'+btn('Tomorrow',`mobileSchedule(${index},day(1))`)+'<a class="chip" href="tel:'+safe(v.phone)+'">Call venue</a>':'')
+ }
+ let calculator
+ hours.then(m=>{calculator=m.requestHours;if(stream.isConnected&&latest)stream.innerHTML=drawHours(latest,calculator)}).catch(()=>{})
+ watchMobile('venue='+v.id+'&day='+date,rows=>drawHours(latest=rows,calculator))
 }
 async function mobileChange(action,venue,date,hour,price,index){
  if(!future(date,String(hour).padStart(2,'0')+':00'))return alert('Choose a future hour.')
- if(player.guest&&action==='book'){
+ if(player.guest&&['book','request'].includes(action)){
    location.assign('/?'+new URLSearchParams({login:'1',venue,date,hour}))
+   return
+ }
+ if(action==='request'){
+   const v=listings.find(item=>item.id===venue)
+   popup('<small>OWNER APPROVAL REQUIRED</small><h2>'+safe(v.name)+'</h2><p>'+date+' · '+hour+':00 – '+(hour+1)+':00 IST · ₹'+price+'</p><p>The owner will see your username and can confirm this reservation. You can withdraw before approval in My reservations.</p><button class="cta" id="sendRequest">Send booking request</button><p role="alert"></p>')
+   dlg.querySelector('#sendRequest').onclick=async e=>{
+     const button=e.currentTarget
+     button.disabled=true
+     try{
+       await mobileApi('?view=calendar',{action,venue,day:date,hour,price})
+       dlg.close();mobileTab(2)
+     }catch{if(button.isConnected){button.disabled=false;button.nextElementSibling.textContent='Request unavailable. Check existing requests in My reservations or try another time.'}}
+   }
    return
  }
  if(action==='book'){
