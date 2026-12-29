@@ -81,7 +81,7 @@ function tabResource(path,ttl){
    }).finally(()=>{entry.pending=null})
    return entry.pending
  }
- return {get,peek:()=>current.rows,clear:()=>{current={}}}
+ return {get,seed:rows=>{current={rows,time:Date.now()}},peek:()=>current.rows,clear:()=>{current={}}}
 }
 const directoryData=tabResource('?view=directory',30000)
 const ownerData=tabResource('',30000)
@@ -116,9 +116,9 @@ function mobileTab(i){
  if(i===2)mobileBookings(ownerLogin)
  if(i===4)root.innerHTML='<h2>Account settings</h2>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
  if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink()+(ownerLogin?'':hub.profile()))
- if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">Loading match details…</div>')
+ if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">'+rally+'</div>')
  if(i===4&&!ownerLogin)playerDetails.mount()
- if(!player.guest)matchSurvey.start()
+ if(!player.guest&&(!ownerLogin||i===2))matchSurvey.start()
  paint()
 }
 function partnerLink(){
@@ -138,9 +138,14 @@ async function openNativeVenue(id){
    mobileSchedule(index)
  }catch{if(key===generation)alert('Connect to the internet to check live slots.')}
 }
+function venueSkeleton(){
+ return '<div class="szSkeleton" role="status" aria-label="Fetching venues">'+
+   '<div aria-hidden="true"><i></i><b></b><b></b><b></b></div>'.repeat(3)+'</div>'
+}
+const rally='<span class="szRally" role="status" aria-label="Fetching details"><i></i></span>'
 async function mobileHome(){
  const key=generation
- root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'+partnerLink()
+ root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed">'+venueSkeleton()+'</div>'+partnerLink()
  try{
   if(androidShell&&navigator.userAgent.includes('NativeDirectory/1')){
     root.querySelector('.search').insertAdjacentHTML('afterend','<a class="nativeDirectory" href="slotzo://directory">'+icon('map-pin')+' Venue directory '+icon('arrow-up-right')+'</a>')
@@ -217,10 +222,10 @@ async function mobileApi(path,data){
 }
 async function mobileDirectory(owner){
  const key=generation
- root.innerHTML=(owner&&playerPath==='/mobile.html'?partnerLink():'')+'<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>Loading venues…</section>'
+ root.innerHTML=(owner&&playerPath==='/mobile.html'?partnerLink():'')+'<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>'+venueSkeleton()+'</section>'
  if(owner&&player.partner){
    root.innerHTML='<div class="listingTitle">'+row('My listings',btn(icon('plus')+' New venue','editVenue()','chip active'))+'</div>'+
-   '<button class="bookingBanner" onclick="mobileTab(2)">'+icon('calendar-days')+'<span>Upcoming bookings<small>View your reservation calendar</small></span>'+icon('arrow-up-right')+'</button><section class="grid">Loading venues…</section>'
+   '<button class="bookingBanner" onclick="mobileTab(2)">'+icon('calendar-days')+'<span>Upcoming bookings<small>View your reservation calendar</small></span>'+icon('arrow-up-right')+'</button><section class="grid">'+venueSkeleton()+'</section>'
    paint()
  }
  try{
@@ -245,7 +250,7 @@ async function mobileDirectory(owner){
 }
 function partnerAnalytics(){
  root.innerHTML=row('Analytics',btn('Refresh','analyticsData.clear();mobileTab(9)'))+
-   '<p>All your listings · Updates every 5 seconds</p><div id="stream">Loading analytics…</div>'
+   '<p>All your listings · Updates every 5 seconds</p><div id="stream">'+rally+'</div>'
  watchMobile('analytics',rows=>{
    if(!rows.length)return '<p>No listings yet.</p>'
    const metrics={bookings:'Reservations',upcoming:'Upcoming bookings',available:'Open future slots',cancelled:'Cancellations',collected:'Verified online payments'}
@@ -274,7 +279,7 @@ function watchMobile(path,draw){
 }
 async function mobileBookings(owner){
  const key=++generation
- root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">Loading…</div>'
+ root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">'+rally+'</div>'
  const {mode}=owner?{}:await mobileApi('?view=payment').catch(()=>({}))
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
@@ -310,7 +315,7 @@ function mobileSchedule(index,date=day(),selected=null){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
  if(!owner&&!player.guest)hub.visit(v.id)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">Loading…</div>'
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">'+rally+'</div>'
  if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  if(owner)root.querySelector('#openHour').onclick=()=>mobileChange('open',v.id,date,+root.querySelector('select').value,v.price,index)

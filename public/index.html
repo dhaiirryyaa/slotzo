@@ -4,6 +4,11 @@
     <meta charset="utf-8" />
     <meta name="slotzo-build" content="development" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="preload" href="app.js" as="script">
+    <script>
+      window.startSession=fetch('/api/session',{cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
+        .then(response=>response.ok?response.json():null).catch(()=>null)
+    </script>
     <link rel="icon" href="court.svg" />
     <title>Slotzo • Bengaluru sports & experiences</title>
     <meta name="description" content="Explore Bengaluru sports venues, compare time slots and try a demo booking with Slotzo." />
@@ -15,12 +20,22 @@
   <body class="locked checkingSession" data-website="true" data-mobile="true">
     <style>
       .checkingSession #entry,.checkingSession .appTop,body.browsing>header{display:none}
-      .checkingSession:before{content:"Opening SlotZo…";display:grid;place-items:center;min-height:70vh}
+      .launchMark{display:none}
+      .checkingSession .launchMark{display:grid;position:fixed;inset:0;place-content:center;justify-items:center;gap:21px;background:radial-gradient(ellipse at 50% 45%,#fff,#eef4fa)}
+      .launchMark img{width:74px;border-radius:17px;box-shadow:0 12px 35px #15264221;animation:liftMark 1.4s ease-in-out infinite}
+      .launchMark b{font:850 30px system-ui;letter-spacing:-1.8px;color:#101829}
+      .launchMark b span{color:#72d408}
+      .launchMark i{width:100px;height:4px;border-radius:9px;overflow:hidden;background:#dce5eb}
+      .launchMark i:after{content:"";display:block;width:48%;height:100%;background:#83dd12;border-radius:9px;animation:travel 1s ease-in-out alternate infinite}
+      @keyframes travel{to{transform:translateX(110%)}}
+      @keyframes liftMark{50%{transform:translateY(-6px) rotate(-5deg)}}
+      @media(prefers-reduced-motion:reduce){.launchMark img,.launchMark i:after{animation:none}}
       .browsing .spots,.browsing .spotDots{display:none}
       .browsing .appTop .actions{display:flex;gap:8px;align-items:center}
       .browsing .appTop .chip{font-size:13px;padding:10px 12px;white-space:nowrap}
       @media(max-width:400px){.browsing .appTop .chip{padding:8px;font-size:12px}.browsing .wordmark{font-size:19px}}
     </style>
+    <div class="launchMark" role="status" aria-label="Opening SlotZo"><img src="/court.svg" alt=""><b>SlotZo<span>.</span></b><i></i></div>
     <div class="appTop">
       <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
       <a id="partnerEntry" class="chip active" href="/?owner=1">Partner with us</a>

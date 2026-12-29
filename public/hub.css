@@ -820,3 +820,20 @@ body[data-mobile] > main {
 }
 .nativeDirectory svg {width:18px;height:18px}
 .nativeDirectory svg:last-child {margin-left:auto}
+
+/* Keep the upcoming cards' footprint while the directory arrives. */
+.szSkeleton{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:18px;width:100%;padding:14px 0}
+.szSkeleton>div{position:relative;overflow:hidden;border-radius:22px;background:var(--panel,#fff);border:1px solid #93a9b333;padding-bottom:22px}
+.szSkeleton i,.szSkeleton b{display:block;background:#94abb62b}
+.szSkeleton i{height:155px;background:linear-gradient(125deg,#9eb9c333,#a2c4ad30)}
+.szSkeleton b{height:11px;margin:14px 18px 0;border-radius:20px;width:42%}
+.szSkeleton b:first-of-type{height:18px;width:68%}
+.szSkeleton b:last-child{width:30%;height:26px;background:#a7da5640}
+.szSkeleton>div:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#ffffff66,transparent 70%);transform:translateX(-100%);animation:szSweep 1.4s infinite}
+.szSkeleton>div:nth-child(2):after{animation-delay:.12s}
+.szSkeleton>div:nth-child(3):after{animation-delay:.24s}
+.szRally{display:block;margin:32px auto;width:78px;border-bottom:2px solid #93abaf80;padding-bottom:2px}
+.szRally i{display:block;width:15px;height:15px;border-radius:50%;background:#b6f437;box-shadow:inset -2px -3px 0 #53960766;animation:szBounce .75s infinite alternate}
+@keyframes szSweep{to{transform:translateX(100%)}}
+@keyframes szBounce{0%{transform:translate(0,0);animation-timing-function:ease-out}50%{transform:translate(31px,-21px);animation-timing-function:ease-in}100%{transform:translate(63px,0)}}
+@media(prefers-reduced-motion:reduce){.szSkeleton>div:after,.szRally i{animation:none}}

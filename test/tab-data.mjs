@@ -30,3 +30,11 @@ await fresh
 replies.shift()(['old'])
 await stale
 assert.deepEqual(cache.peek(),['B'])
+
+// Session bootstrap already returned this account's listings.
+const owned=runInNewContext(readFileSync('public/mobile.js','utf8')+';ownerData',{...context})
+owned.seed([{id:'court'}])
+assert.equal((await owned.get())[0].id,'court')
+assert.equal(replies.length,0)
+owned.clear()
+assert.equal(owned.peek(),undefined)

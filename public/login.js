@@ -30,6 +30,10 @@ function enterSite(player){
    return
  }
  window.player=player
+ if(document.body.dataset.mobile){
+   if(Array.isArray(player.owned))ownerData.seed(player.owned)
+   if(!player.partner&&!ownerLogin)directoryData.get().catch(()=>{})
+ }
  if(document.body.dataset.mobile&&player.partner)activatePartner()
  form.reset()
  const script=document.createElement('script')
@@ -67,7 +71,7 @@ form.onsubmit=async e=>{
  try{enterSite(await authRequest({action:signupMode?'signup':'login',username:form.elements.username.value.toLowerCase(),password:secret.value}))}
  catch(err){noticeBox.textContent=err.message;submit.disabled=false}
 }
-authRequest().then(enterSite).catch(()=>{if(guestBrowse)return enterSite({});document.body.classList.remove('checkingSession');noticeBox.textContent='Unable to check your session. Please try signing in.'}).finally(()=>submit.disabled=false)
+;(window.startSession ? window.startSession.then(result=>result||authRequest()) : authRequest()).then(enterSite).catch(()=>{if(guestBrowse)return enterSite({});document.body.classList.remove('checkingSession');noticeBox.textContent='Unable to check your session. Please try signing in.'}).finally(()=>submit.disabled=false)
 
 function loadGoogle(clientId){
  if(document.body.classList.contains('androidShell')){

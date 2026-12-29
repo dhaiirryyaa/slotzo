@@ -9,7 +9,7 @@ import {sameOrigin} from '../lib/security.js'
 import {initVenues,venues,readPhoto} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
 import {payment,paymentMode} from '../lib/payments.js'
-let ready,hubReady
+let ready,hubReady,calendarReady
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
   if(!['POST','GET'].includes(req.method))return res.status(405).json({})
@@ -24,8 +24,9 @@ export default async function handler(req,res){
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:paymentMode()})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
-    ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
+    ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
+    if(!directory&&!photo)await (calendarReady??=initCalendar(query).catch(err=>{calendarReady=null;throw err}))
     if(availability){
       const [status,data]=await calendar(query,{account:null},'GET',{venue:req.query.venue,day:req.query.day})
       return res.status(status).json(status===200?data.map(({hour,booked})=>({hour,booked})):data)

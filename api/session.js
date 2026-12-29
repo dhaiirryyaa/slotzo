@@ -1,6 +1,6 @@
 import {rememberGoogle} from '../lib/profile.js'
-import {isPartner} from '../lib/partner.js'
-import {initVenues} from '../lib/venues.js'
+
+import {initVenues,venues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
 import {OAuth2Client} from 'google-auth-library'
 import {randomBytes} from 'node:crypto'
@@ -12,7 +12,9 @@ async function accountInfo(player){
   const sql=await database()
   const query=(q,args=[])=>sql.unsafe(q,args)
   venueReady??=initVenues(query).catch(error=>{venueReady=null;throw error})
-  return {...player,partner:await isPartner(query,player.account)}
+  await venueReady
+  const [,owned]=await venues(query,player.account,'GET')
+  return {...player,partner:owned.length>0,owned}
 }
 const googleClient=new OAuth2Client()
 export default async function handler(req,res){
