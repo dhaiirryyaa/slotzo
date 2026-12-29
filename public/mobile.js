@@ -315,39 +315,14 @@ async function respondToRequest(action,venue,day,hour,requestId){
  try{await mobileApi('?view=calendar',{action,venue,day,hour,requestId});analyticsData.clear();hub.invalidate();mobileTab(2)}
  catch(e){alert(e.message)}
 }
-function slotHours(){
- const hours=Array.from({length:24},(_,h)=>h)
- const choices=(start,selected)=>hours.map(n=>'<option '+(n+start===selected?'selected':'')+' value="'+(n+start)+'">'+(n+start)+':00</option>').join('')
- return '<div class="pair"><label>From (IST)<select id="slotStart">'+choices(0,7)+'</select></label><label>Until (IST)<select id="slotEnd">'+choices(1,8)+'</select></label></div><button class="cta" id="openHour">Open hourly slots</button><p role="status" id="slotFeedback"></p>'
-}
 function mobileSchedule(index,date=day(),selected=null){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
- if(!owner&&!player.guest)hub.visit(v.id)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?slotHours():'')+'<div id="stream">'+rally+'</div>'
+ if(owner)return ownerDesk(index,date)
+ if(!player.guest)hub.visit(v.id)
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+'<div id="stream">'+rally+'</div>'
  if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
- if(owner){
-   const start=root.querySelector('#slotStart'),end=root.querySelector('#slotEnd'),status=root.querySelector('#slotFeedback')
-   start.onchange=()=>end.value=Number(start.value)+1
-   root.querySelector('#openHour').onclick=async e=>{
-     const hour=Number(start.value),endHour=Number(end.value)
-     if(endHour<=hour||!future(date,String(hour).padStart(2,'0')+':00')){
-       status.textContent='Select a future start time and a later end time.';return
-     }
-     if(!confirm('Offer '+date+' from '+hour+':00 to '+endHour+':00 IST at ₹'+v.price+' per hour? Existing slots stay unchanged.'))return
-     const button=e.currentTarget
-     button.disabled=true
-     try{
-       const result=await mobileApi('?view=calendar',{venue:v.id,action:'range',day:date,hour,endHour})
-       analyticsData.clear();hub.invalidate()
-       if(button.isConnected){
-         mobileSchedule(index,date)
-         root.querySelector('#slotFeedback').textContent=result.opened+' new hourly slot(s) opened.'
-       }
-     }catch(err){status.textContent=err.message;button.disabled=false}
-   }
- }
  const stream=root.querySelector('#stream')
  const hours=import('/hours.js?v='+currentBuild)
  let latest

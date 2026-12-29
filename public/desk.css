@@ -1,0 +1,150 @@
+.desk {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 85px;
+}
+.deskBar,
+.deskDate,
+#deskFilters,
+.deskList article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.deskBar,
+.deskDate {
+  justify-content: space-between;
+}
+.deskDate input {
+  width: auto;
+  flex: 1;
+  min-width: 145px;
+  margin: 0;
+}
+.desk section {
+  margin: 0;
+  border-radius: 22px;
+  padding: clamp(14px, 2vw, 24px);
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.desk section.deskHero {
+  color: white;
+  background: radial-gradient(
+    ellipse at top right,
+    #296048,
+    #102c28 52%,
+    #0e1f26
+  );
+  border: 0;
+}
+.deskHero small,
+.deskHero strong {
+  color: #c1fc43;
+}
+.deskHero h2 {
+  color: white;
+  margin: 10px 0;
+  font-size: 30px;
+}
+.deskHero span {
+  font-size: 14px;
+  color: #dce7e2;
+}
+#deskStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  border-top: 1px solid #ffffff35;
+  margin-top: 18px;
+  padding-top: 18px;
+  font-size: 12px;
+}
+#deskStats strong {
+  display: block;
+  font-size: clamp(17px, 3vw, 25px);
+  overflow-wrap: anywhere;
+  margin-bottom: 5px;
+}
+.deskLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.deskEditor {
+  display: grid;
+  gap: 14px;
+}
+.desk h3,
+.desk label,
+.desk p {
+  margin: 0;
+}
+.deskEditor .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.deskEditor .pair label {
+  min-width: 0;
+}
+.deskList input {
+  margin: 15px 0;
+}
+#deskFilters button[aria-pressed="true"] {
+  background: #c1fc43;
+  color: #11251e;
+}
+#deskRows article {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+#deskRows {
+  margin-top: 16px;
+}
+#deskRows article div {
+  flex: 1;
+  min-width: 115px;
+}
+#deskRows small {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+#deskRows strong {
+  background: #e5edf6;
+  color: #203c56;
+  border-radius: 8px;
+  padding: 4px 7px;
+  display: inline-block;
+}
+#deskRows [data-state="Pending"] {
+  background: #fff0c9;
+  color: #80480d;
+}
+#deskRows [data-state="Open"] {
+  background: #def8df;
+  color: #135336;
+}
+#deskRows [data-state="Blocked"] {
+  background: #ffe1dc;
+  color: #933424;
+}
+#deskStatus:not(:empty) {
+  position: sticky;
+  bottom: 90px;
+  background: #132e27;
+  color: white;
+  border-radius: 14px;
+  padding: 14px;
+}
+@media (min-width: 850px) {
+  body:not(:has(.phone)) .deskLayout {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+}
