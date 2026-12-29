@@ -66,7 +66,7 @@ const playerDetails = (() => {
     if (!bar.isConnected) document.body.append(bar);
   }
   function checkBanner() {
-    if (!window.player) return;
+    if (!window.player || window.player.guest) return;
     if (!ownerLogin && mobileIndex === 4) {
       removeToast();
       return;
