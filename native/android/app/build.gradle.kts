@@ -13,6 +13,7 @@ val config = Properties().apply {
 android {
     namespace = "app.slotzo.nativeclient"
     compileSdk = 36
+    sourceSets["main"].java.srcDir("../shared")
     defaultConfig {
         applicationId = "app.slotzo.nativeclient"
         minSdk = 26

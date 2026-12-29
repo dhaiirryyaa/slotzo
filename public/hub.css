@@ -762,3 +762,17 @@ body[data-mobile] > main {
   color: white;
   margin: 10px 0 18px;
 }
+.nativeDirectory {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:12px 14px;
+  color:var(--ink);
+  background:var(--soft);
+  border-radius:16px;
+  font-size:14px;
+  font-weight:700;
+  text-decoration:none;
+}
+.nativeDirectory svg {width:18px;height:18px}
+.nativeDirectory svg:last-child {margin-left:auto}

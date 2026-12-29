@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "SlotZoNative"
-include(":app")
+include(":app",":installed")

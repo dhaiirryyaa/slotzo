@@ -14,14 +14,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.slotzo.nativeclient.BuildConfig
 import coil3.compose.AsyncImage
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun FeedScreen(account: String, signOut: () -> Unit) {
+fun FeedScreen(
+    account: String,
+    exit: () -> Unit,
+    cover: (Venue) -> String?,
+    selectVenue: ((Venue) -> Unit)? = null
+) {
     val model: FeedViewModel = viewModel(key = "feed:$account")
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle,account) {
@@ -39,7 +43,7 @@ fun FeedScreen(account: String, signOut: () -> Unit) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("SlotZo.", style = MaterialTheme.typography.headlineLarge)
-                TextButton(signOut) { Text("Sign out") }
+                TextButton(exit) { Text(if (selectVenue == null) "Sign out" else "Back") }
             }
         }
         item {
@@ -65,9 +69,9 @@ fun FeedScreen(account: String, signOut: () -> Unit) {
         }
         items(venues,key = { it.id }) { venue ->
             ElevatedCard(Modifier.fillMaxWidth()) {
-                venue.coverPath?.let {
+                cover(venue)?.let {
                     AsyncImage(
-                        model = BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/sz-covers/" + it,
+                        model = it,
                         contentDescription = null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().height(156.dp)
                     )
@@ -76,6 +80,11 @@ fun FeedScreen(account: String, signOut: () -> Unit) {
                     Text(venue.name, style = MaterialTheme.typography.titleLarge)
                     Text(venue.sport + " · " + venue.area)
                     Text("₹" + venue.hourlyInr + " / hour", style = MaterialTheme.typography.titleMedium)
+                    if (selectVenue != null) {
+                        Button(onClick = { selectVenue(venue) }, enabled = ui.error == null && !ui.busy) {
+                            Text("Check live slots")
+                        }
+                    }
                 }
             }
         }

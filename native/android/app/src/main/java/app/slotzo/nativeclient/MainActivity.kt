@@ -48,7 +48,11 @@ class MainActivity : ComponentActivity() {
                         val id = session.account
                         when {
                             session.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                            id != null -> key(id) { FeedScreen(id,auth::signOut) }
+                            id != null -> key(id) { FeedScreen(id,auth::signOut,cover = { venue ->
+                                venue.coverPath?.let {
+                                    BuildConfig.SUPABASE_URL.trimEnd('/') + "/storage/v1/object/public/sz-covers/" + it
+                                }
+                            }) }
                             else -> Login(auth,session.busy)
                         }
                     }

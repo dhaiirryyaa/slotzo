@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.0",
+  "versionCode": 12,
+  "versionName": "2.1",
   "minimumVersionCode": 1,
-  "notes": "Venue owners can select multiple photos, choose a cover and share their gallery on Home."
+  "notes": "Open Venue directory on Home for native search, price sorting and offline browsing after the first sync. Booking still checks live availability."
 }

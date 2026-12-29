@@ -108,10 +108,34 @@ function partnerLink(){
  if(player.partner)return ''
  return ownerLogin?'<a class="chip active wideBtn" href="'+playerPath+'">Back to player home →</a>':'<a class="chip active wideBtn" href="'+playerPath+'?owner=1">Partner with us →</a>'
 }
+async function openNativeVenue(id){
+ if(ownerLogin||!window.player||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id))return
+ const key=generation
+ directoryData.clear()
+ try{
+   const rows=await directoryData.get()
+   if(key!==generation)return
+   const index=rows.findIndex(v=>v.id===id)
+   if(index<0)return alert('This venue is no longer listed.')
+   listings=rows
+   mobileSchedule(index)
+ }catch{if(key===generation)alert('Connect to the internet to check live slots.')}
+}
 async function mobileHome(){
  const key=generation
  root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed"><p>Loading venues…</p></div>'+partnerLink()
  try{
+  if(androidShell&&navigator.userAgent.includes('NativeDirectory/1')){
+    root.querySelector('.search').insertAdjacentHTML('afterend','<a class="nativeDirectory" href="slotzo://directory">'+icon('map-pin')+' Venue directory '+icon('arrow-up-right')+'</a>')
+    const requested=new URL(location.href)
+    const venue=requested.searchParams.get('venue')
+    if(venue){
+      requested.searchParams.delete('venue')
+      history.replaceState(null,'',requested)
+      await openNativeVenue(venue)
+      if(key!==generation)return
+    }
+  }
   hub.warm()
   const data=directoryData.peek()||await directoryData.get()
   if(key!==generation)return

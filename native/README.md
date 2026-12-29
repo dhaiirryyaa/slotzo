@@ -10,7 +10,11 @@ SlotZo helps players discover sports venues, compare hourly rates and reserve co
 | Live updates | Single revision marker on visible listing changes, refetch on subscription and manual refresh |
 | Reservations | PostgreSQL owner availability controls, reserve/cancel functions and history. Booking UI and payments are outside this slice |
 
-The existing website and Android WebView continue to use the existing backend. This is a separate application with a separate Android ID and iOS bundle ID. It does not import production identities, listings or bookings. The feed is a player-facing slice. The existing owner dashboard, community and other tabs have not been ported. Keep this pilot isolated until account ownership has been reconciled and one booking system has been designated authoritative.
+The website and Android WebView continue to use the existing backend. The Android :installed module updates the current direct-download application (in.slotzo.mobile). It shares the Compose venue browser, Room cache and ViewModel with :app and reads the live public directory. On Android, Home → Venue directory opens the native browser. The first successful sync stores public listings locally. Selecting a venue revalidates its ID before opening the authenticated WebView calendar. The offline startup dialog also offers the directory. The partner account view stays separate.
+
+Build the update with ./gradlew :installed:assembleRelease :installed:testReleaseUnitTest :installed:lintRelease from native/android. The unsigned APK must be signed with the same local key as the prior direct-download APK. The legacy android/build.sh produces a WebView-only binary and is unsuitable for this update.
+
+The Supabase pilot (:app and iOS) uses separate application identifiers. It does not import production identities, listings or bookings. The feed is a player-facing slice. The existing owner dashboard, community and other tabs have not been ported. Keep this pilot isolated until account ownership has been reconciled and one booking system has been designated authoritative.
 
 ## 1. Shared Supabase project
 
@@ -42,7 +46,9 @@ Use a dedicated development project. Run [the migration](supabase/migrations/202
           AppModule.kt                     Hilt graph and Supabase singleton
           MainActivity.kt                  Compose root and callback handling
           auth/                            Encrypted session manager and authentication
-          feed/                            Room, network, realtime, StateFlow and Material 3
+          feed/                            Supabase network and realtime adapter
+        shared/feed/                       Room, StateFlow and Material 3
+        installed/                         Live directory adapter and native activity
         app/schemas/                       Versioned Room schema
         app/src/test/
 

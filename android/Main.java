@@ -17,6 +17,18 @@ public class Main extends Activity {
  ValueCallback<android.net.Uri[]> chooser;
  protected void onActivityResult(int request,int result,android.content.Intent data){
   super.onActivityResult(request,result,data);
+  if(request==72){
+   String id=data==null?null:data.getStringExtra("venue");
+   if(result==RESULT_OK&&id!=null&&id.matches("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")){
+    failed=false;
+    if((SITE+"/mobile.html").equals(web.getUrl())){
+     web.evaluateJavascript("typeof openNativeVenue==='function' && !!window.player && (openNativeVenue('"+id+"'),true)",ok->{
+      if(!"true".equals(ok))web.loadUrl(APP+"?venue="+id);
+     });
+    }else web.loadUrl(APP+"?venue="+id);
+   }else if(failed)retry();
+   return;
+  }
   if(request!=71||chooser==null)return;
   java.util.ArrayList<android.net.Uri> files=new java.util.ArrayList<>();
   if(result==RESULT_OK&&data!=null){
@@ -29,10 +41,21 @@ public class Main extends Activity {
   chooser.onReceiveValue(files.isEmpty()?null:files.toArray(new android.net.Uri[0]));
   chooser=null;
  }
- boolean foreground,ownerLogin,busy;
+ boolean foreground,ownerLogin,busy,failed;
+ android.content.Intent directory(){
+  return new android.content.Intent().setClassName(this,"app.slotzo.installed.DirectoryActivity");
+ }
+ boolean hasDirectory(){
+  try{getPackageManager().getActivityInfo(directory().getComponent(),0);return true;}
+  catch(android.content.pm.PackageManager.NameNotFoundException ignored){return false;}
+ }
  void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
  public void onCreate(Bundle state){
   super.onCreate(state);
+  if(android.os.Build.VERSION.SDK_INT>=33){
+   getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::navigateBack);
+  }
   APP=SITE+"/mobile.html";
   getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   web=new WebView(this);
@@ -49,8 +72,8 @@ public class Main extends Activity {
   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setJavaScriptEnabled(true);
   settings.setDomStorageEnabled(true);
-  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.0");
-  settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.1"+(hasDirectory()?" NativeDirectory/1":""));
+  settings.setCacheMode(WebSettings.LOAD_DEFAULT);
   web.setWebChromeClient(new WebChromeClient(){
    public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> result,FileChooserParams params){
     if(view.getUrl()==null||!view.getUrl().startsWith(SITE+"/")||chooser!=null)return false;
@@ -77,6 +100,8 @@ public class Main extends Activity {
      if("google".equals(uri.getHost())){
       ownerLogin="owner".equals(uri.getPathSegments().isEmpty()?"":uri.getLastPathSegment());
       googleLogin();
+     }else if("directory".equals(uri.getHost())&&hasDirectory()&&view.getUrl()!=null&&view.getUrl().startsWith(SITE+"/mobile.html")){
+      startActivityForResult(directory(),72);
      }else if("updates".equals(uri.getHost()))checkUpdate(true);
     }
     return true;
@@ -91,12 +116,22 @@ public class Main extends Activity {
   web.loadUrl(APP);
  }
  void retry(){
-  if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Couldn’t load SlotZo")
-   .setMessage("Check your internet connection and try again.")
-   .setPositiveButton("Retry",(d,i)->web.loadUrl(APP)).setNegativeButton("Exit",(d,i)->finish()).show();
+  if(isFinishing()||isDestroyed())return;
+  failed=true;
+  AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Couldn’t load SlotZo")
+   .setMessage("Check your internet connection and try again.").setCancelable(false)
+   .setPositiveButton("Retry",(d,i)->{failed=false;web.loadUrl(APP);}).setNegativeButton("Exit",(d,i)->finish());
+  if(hasDirectory())dialog.setNeutralButton("Venue directory",(d,i)->startActivityForResult(directory(),72));
+  dialog.show();
  }
  protected void onDestroy(){web.destroy();super.onDestroy();}
- public void onBackPressed(){
+ @Override public boolean onKeyUp(int key,KeyEvent event){
+  if(android.os.Build.VERSION.SDK_INT<33&&key==KeyEvent.KEYCODE_BACK&&!event.isCanceled()){
+   navigateBack();return true;
+  }
+  return super.onKeyUp(key,event);
+ }
+ void navigateBack(){
   web.evaluateJavascript("window.slotzoBack ? window.slotzoBack() : false",handled->{
    if(!"true".equals(handled)){if(web.canGoBack())web.goBack();else finish();}
   });
