@@ -1,3 +1,5 @@
+import {surveys,initSurveys} from "../lib/surveys.js"
+let surveyReady
 import {partnerStats} from '../lib/partner.js'
 import {hub,initHub} from '../lib/hub.js'
 import {session,database} from '../lib/session.js'
@@ -24,6 +26,11 @@ export default async function handler(req,res){
     if(req.query.view==='analytics'){
       if(req.method!=='GET')return res.status(405).json({})
       return res.json(await partnerStats(query,owner))
+    }
+    if(req.query.view==='surveys'){
+      await (surveyReady??=initHub(query).then(()=>initSurveys(query)).catch(err=>{surveyReady=null;throw err}))
+      const [status,result]=await sql.begin(tx=>surveys((q,args=[])=>tx.unsafe(q,args),user,req.method,req.body||{}))
+      return res.status(status).json(result)
     }
     if(req.query.view==='hub'){
       await (hubReady??=initHub(query).catch(err=>{hubReady=null;throw err}))
