@@ -78,6 +78,10 @@ const hub = (() => {
     db.savedListings ??= [];
     db.recent ??= [];
     db.hidden ??= [];
+    if(player.guest){
+      $(".appTop").lastElementChild.outerHTML='<div class="actions"><a class="chip" href="/?login=1">Sign in</a><a class="chip active" href="/?owner=1">Partner with us</a></div>'
+      return
+    }
     $("nav").innerHTML = tabsForApp
       .map((n, j) =>
         btn(
@@ -411,6 +415,7 @@ const hub = (() => {
       );
     };
     mobileFeed();
+    if(player.guest)return;
     if (loaded && Date.now() - refreshed < 30000) return;
     try {
       await read(true);

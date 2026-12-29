@@ -85,6 +85,7 @@ function mobileTab(i){
  sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
  if(restored&&/^[0-9]$/.test(restored))i=Number(restored)
  if(!tabsForApp.includes(i)&&!(i===2||(!ownerLogin&&i===4)))i=tabsForApp[0]
+ if(player.guest&&i!==0){location.assign('/?login=1');return}
  mobileIndex=i
  clearTimeout(refreshTimer)
  generation++
@@ -104,7 +105,7 @@ function mobileTab(i){
  if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink()+(ownerLogin?'':hub.profile()))
  if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">Loading match details…</div>')
  if(i===4&&!ownerLogin)playerDetails.mount()
- matchSurvey.start()
+ if(!player.guest)matchSurvey.start()
  paint()
 }
 function partnerLink(){
@@ -139,17 +140,27 @@ async function mobileHome(){
       if(key!==generation)return
     }
   }
-  hub.warm()
+  if(!player.guest)hub.warm()
   const data=directoryData.peek()||await directoryData.get()
   if(key!==generation)return
   listings=data
+  if(document.body.dataset.website&&!player.guest&&intent.has('login')){
+    history.replaceState(null,'','/')
+    const id=intent.get('venue'), date=intent.get('date'), hour=Number(intent.get('hour'))
+    intent.delete('login')
+    const index=data.findIndex(v=>v.id===id)
+    if(index>=0&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isInteger(hour)&&hour>=0&&hour<24){
+      mobileSchedule(index,date,hour)
+      return
+    }
+  }
   db.savedListings??=[]
   let searchTimer
   root.querySelector('input').oninput=e=>{
     mobileFeed()
     clearTimeout(searchTimer)
     if(e.target.value.trim()){db.lastSearch=e.target.value.trim().toLowerCase().slice(0,80);save()}
-    if(e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
+    if(!player.guest&&e.target.value.trim())searchTimer=setTimeout(()=>mobileApi('?view=hub',{action:'search'}).catch(()=>{}),800)
   }
   hub.home()
   directoryData.get().then(rows=>{
@@ -179,7 +190,7 @@ function mobileFeed(){
  if('rr nagar'.includes(area)&&!mobileSaved&&'battlegrid paintball rr nagar'.includes(term)){
   items+='<article class="card"><button onclick="details(10)">'+paintCover()+'<div class="info"><h3>BattleGrid Paintball</h3><p>Paintball · RR Nagar</p><div class="row">₹499 / person <small class="pill">Demo only</small></div></div></button></article>'
  }
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+btn('Change area','hub.settings()')+'</div>')+'</div>'
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+(player.guest?'':btn('Change area','hub.settings()'))+'</div>')+'</div>'
  hub.extras(term,mobileSaved)
  paint()
 }
@@ -240,7 +251,7 @@ function watchMobile(path,draw){
  async function update(){
   if(key!==generation)return
   if(!document.hidden)try{
-   const data=await (path==='analytics'?analyticsData.get():mobileApi('?view=calendar&'+path))
+   const data=await (path==='analytics'?analyticsData.get():mobileApi((player.guest?'?view=availability&':'?view=calendar&')+path))
    if(key===generation)root.querySelector('#stream').innerHTML=draw(data)||'<p>Nothing scheduled yet.</p>'
   }catch(e){if(key===generation)root.querySelector('#stream').textContent=e.message}
   if(key===generation)refreshTimer=setTimeout(update,5000)
@@ -281,17 +292,22 @@ async function checkout(action,venue,date,hour){
   mobileBookings(false)
  }catch(e){popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>')}
 }
-function mobileSchedule(index,date=day()){
+function mobileSchedule(index,date=day(),selected=null){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
- if(!owner)hub.visit(v.id)
+ if(!owner&&!player.guest)hub.visit(v.id)
  root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?'<label>Open a one-hour slot<select>'+Array.from({length:24},(_,h)=>'<option value="'+h+'">'+h+':00</option>').join('')+'</select></label><button class="cta" id="openHour">Open slot</button>':'')+'<small>Updates every 5 seconds</small><div id="stream">Loading…</div>'
+ if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  if(owner)root.querySelector('#openHour').onclick=()=>mobileChange('open',v.id,date,+root.querySelector('select').value,v.price,index)
- watchMobile('venue='+v.id+'&day='+date,rows=>rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join(''))
+ watchMobile('venue='+v.id+'&day='+date,rows=>rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join(''))
 }
 async function mobileChange(action,venue,date,hour,price,index){
  if(!future(date,String(hour).padStart(2,'0')+':00'))return alert('Choose a future hour.')
+ if(player.guest&&action==='book'){
+   location.assign('/?'+new URLSearchParams({login:'1',venue,date,hour}))
+   return
+ }
  if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'+(action==='book'?' ₹'+price+' · Unpaid. Your username will be shared with the owner.':'')))return
  const key=generation
  try{await mobileApi('?view=calendar',{action,venue,day:date,hour,price});analyticsData.clear();hub.invalidate()}catch(e){alert(e.message);return}

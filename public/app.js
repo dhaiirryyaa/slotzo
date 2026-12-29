@@ -249,7 +249,7 @@ async function details(id, d = day(1), time = "") {
   const marker=dlg.querySelector('section').firstChild
   let busy
   try{
-    busy=await bookingRequest('?id='+id+'&d='+encodeURIComponent(d))
+    busy=window.player.guest?[]:await bookingRequest('?id='+id+'&d='+encodeURIComponent(d))
   }catch(e){if(marker.isConnected && dlg.open)problem(e);return}
   if(!marker.isConnected||!dlg.open)return
   cloud=busy!==null
@@ -262,6 +262,7 @@ async function details(id, d = day(1), time = "") {
   };
 }
 function review(id, d, t) {
+  if(window.player.guest){location.assign('/?login=1');return}
   const v = venues[id];
   popup(
     `<h2>Review booking</h2><h3>${v.name}</h3><p>${v.area} · ${d} at ${t} IST<br>60 minutes · Total ${money(db.offer ? v.cost * 0.8 : v.cost)} ${db.offer ? "(20% off)" : ""}</p><p>Demo only. No payment or real reservation. Cancel from My bookings before the start time.</p><div class="actions">${btn("Back", `details(${id},'${d}')`)}${btn("Confirm demo", `book(${id},'${d}','${t}')`, "cta")}</div>`,

@@ -6,8 +6,26 @@ async function authRequest(body){
  if(!response.ok)throw Error(data.error||'Sign-in failed.')
  return data
 }
+const website=document.body.dataset.website==='true'
+const intent=new URLSearchParams(location.search)
+const guestBrowse=website&&!ownerLogin&&!intent.has('login')&&!intent.has('invite')
+if(website&&!guestBrowse){
+ const back=document.querySelector('#partnerEntry')
+ back.href='/'
+ back.textContent='Back to venues'
+ if(ownerLogin)form.querySelector('#introLogin').textContent='Sign in to list your venue or manage your bookings.'
+ else if(intent.has('venue')){
+   form.querySelector('h1').textContent='Sign in to book'
+   form.querySelector('#introLogin').textContent='Review your selected slot after signing in.'
+ }
+}
 function enterSite(player){
+ if(!player.account&&guestBrowse){
+   player={guest:true,account:'guest',username:'Guest'}
+   document.body.classList.add('browsing')
+ }
  if(!player.account){
+   document.body.classList.remove('checkingSession')
    if(player.googleClientId)loadGoogle(player.googleClientId)
    return
  }
@@ -16,8 +34,8 @@ function enterSite(player){
  form.reset()
  const script=document.createElement('script')
  script.src=document.body.dataset.mobile?'/app.js?v='+currentBuild:document.body.dataset.owner?'/venues.js':'/app.js'
- script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked')}
- script.onerror=()=>noticeBox.textContent='Could not load the site. Refresh to retry.'
+ script.onload=()=>{document.querySelector('#entry').remove();document.body.classList.remove('locked','checkingSession')}
+ script.onerror=()=>{document.body.classList.remove('checkingSession');noticeBox.textContent='Could not load the site. Refresh to retry.'}
  document.body.append(script)
 }
 async function signOut(button){
@@ -49,7 +67,7 @@ form.onsubmit=async e=>{
  try{enterSite(await authRequest({action:signupMode?'signup':'login',username:form.elements.username.value.toLowerCase(),password:secret.value}))}
  catch(err){noticeBox.textContent=err.message;submit.disabled=false}
 }
-authRequest().then(enterSite).catch(()=>noticeBox.textContent='Unable to check your session. Please try signing in.').finally(()=>submit.disabled=false)
+authRequest().then(enterSite).catch(()=>{if(guestBrowse)return enterSite({});document.body.classList.remove('checkingSession');noticeBox.textContent='Unable to check your session. Please try signing in.'}).finally(()=>submit.disabled=false)
 
 function loadGoogle(clientId){
  if(document.body.classList.contains('androidShell')){

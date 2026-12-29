@@ -12,7 +12,15 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="hub.css"></head>
-  <body class="locked" data-mobile="true">
+  <body class="locked checkingSession" data-website="true" data-mobile="true">
+    <style>
+      .checkingSession #entry,.checkingSession .appTop,body.browsing>header{display:none}
+      .checkingSession:before{content:"Opening SlotZo…";display:grid;place-items:center;min-height:70vh}
+      .browsing .spots,.browsing .spotDots{display:none}
+      .browsing .appTop .actions{display:flex;gap:8px;align-items:center}
+      .browsing .appTop .chip{font-size:13px;padding:10px 12px;white-space:nowrap}
+      @media(max-width:400px){.browsing .appTop .chip{padding:8px;font-size:12px}.browsing .wordmark{font-size:19px}}
+    </style>
     <div class="appTop">
       <div class="wordmark"><img width="36" height="36" src="/court.svg" alt="">SlotZo<span>.</span></div>
       <a id="partnerEntry" class="chip active" href="/?owner=1">Partner with us</a>
@@ -22,7 +30,7 @@
       <div class="access">
         <form id="login">
           <h1 id="welcome">Welcome back</h1>
-          <p id="introLogin">Sign in to explore venues and manage bookings.</p>
+          <p id="introLogin">Sign in to manage your bookings.</p>
           <label>Username<input required name="username" autocomplete="username" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3–24 letters, numbers or underscores" placeholder="Your username" autocapitalize="none"></label>
           <label>Password<span class="passwordBox"><input required name="password" autocomplete="current-password" type="password" minlength="8" maxlength="100" placeholder="At least 8 characters"><button type="button" id="reveal">Show</button></span></label>
           <div role="alert" id="notice"></div>

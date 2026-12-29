@@ -16,15 +16,20 @@ export default async function handler(req,res){
   if(req.method==='POST'&&(!sameOrigin(req)||req.headers['x-slotzo']!=='1'))return res.status(403).json({})
   try{
     const directory=req.method==='GET'&&req.query.view==='directory'
-    const user=directory?null:await session(req)
+    const availability=req.method==='GET'&&req.query.view==='availability'
+    const user=directory||availability?null:await session(req)
     const owner=user?.account
     const photo=req.method==='GET'&&req.query.view==='photo'
-    if(!directory&&!photo&&!owner)return res.status(401).json({})
+    if(!directory&&!photo&&!availability&&!owner)return res.status(401).json({})
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:paymentMode()})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).then(()=>initCalendar(query)).catch(err=>{ready=null;throw err})
     await ready
+    if(availability){
+      const [status,data]=await calendar(query,{account:null},'GET',{venue:req.query.venue,day:req.query.day})
+      return res.status(status).json(status===200?data.map(({hour,booked})=>({hour,booked})):data)
+    }
     if(req.query.view==='analytics'){
       if(req.method!=='GET')return res.status(405).json({})
       return res.json(await partnerStats(query,owner))
