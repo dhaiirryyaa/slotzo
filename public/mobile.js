@@ -244,7 +244,7 @@ async function mobileDirectory(owner){
 }
 function partnerAnalytics(){
  root.innerHTML=row('Analytics',btn('Refresh','analyticsData.clear();mobileTab(9)'))+
-   '<p>All your listings · Updates every 5 seconds</p><div id="stream">'+rally+'</div>'
+   '<p>All your listings</p><div id="stream">'+rally+'</div>'
  watchMobile('analytics',rows=>{
    if(!rows.length)return '<p>No listings yet.</p>'
    const metrics={bookings:'Reservations',upcoming:'Upcoming bookings',available:'Open future slots',cancelled:'Cancellations',collected:'Verified online payments'}
@@ -273,7 +273,7 @@ function watchMobile(path,draw){
 }
 async function mobileBookings(owner){
  const key=++generation
- root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<small>IST · Refreshes every 5 seconds</small><div id="stream">'+rally+'</div>'
+ root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<div id="stream">'+rally+'</div>'
  const {mode}=owner?{}:await mobileApi('?view=payment').catch(()=>({}))
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
@@ -324,7 +324,7 @@ function mobileSchedule(index,date=day(),selected=null){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return
  const v=listings[index],owner=mobileIndex===3
  if(!owner&&!player.guest)hub.visit(v.id)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?slotHours():'')+'<small>Updates every 5 seconds</small><div id="stream">'+rally+'</div>'
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+venueGallery(v,index)+'<h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.phone)+'<br>'+safe(v.hours)+' · ₹'+v.price+' / hour</p>'+hub.details(v)+'<label>Date (IST)<input type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></label>'+(owner?slotHours():'')+'<div id="stream">'+rally+'</div>'
  if(selected!==null)root.querySelector('#stream').before(Object.assign(document.createElement('p'),{textContent:'You selected '+selected+':00 IST. Confirm below if still available.'}))
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  if(owner){
@@ -354,7 +354,7 @@ function mobileSchedule(index,date=day(),selected=null){
  function drawHours(rows,requestHours){
    const available=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00'))
    const choices=owner||!requestHours?[]:requestHours(v.hours,date).filter(h=>future(date,String(h).padStart(2,'0')+':00')&&!rows.some(b=>b.hour===h))
-   const instant=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(owner?'Booked by @'+safe(b.guest):b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join('')
+   const instant=rows.filter(b=>future(date,String(b.hour).padStart(2,'0')+':00')).map(b=>b.booked?'<p>'+b.hour+':00 · '+(b.mine?'Reserved by you':'Booked')+'</p>':btn((owner?'Close ':selected===b.hour?'Confirm slot · ':'Reserve ')+b.hour+':00',`mobileChange('${owner?'close':'book'}','${v.id}','${date}',${b.hour},${v.price},${index})`,'chip wideBtn')).join('')
    if(owner)return instant||'<p>No upcoming slots. Select a future time range above to publish availability.</p>'
    const prompt=choices.length?'<section class="panel"><h3>Request a time</h3><p>These hours need venue approval. A request does not reserve the court.</p><div class="actions">'+choices.map(h=>btn('Request '+h+':00',`mobileChange('request','${v.id}','${date}',${h},${v.price},${index})`,selected===h?'chip active':'chip')).join('')+'</div></section>':''
    return (instant||'<p>No instant bookings available for this date.</p>')+prompt+
