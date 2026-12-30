@@ -25,6 +25,8 @@ const sports = [
     "volleyball",
     "ping_pong",
     "pickleball",
+    "paintball",
+    "box_cricket",
   ];
 sports.push("Pickleball", "Paintball", "Box Cricket");
 const storageKey="slotzo:"+window.player.account;

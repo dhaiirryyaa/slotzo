@@ -467,7 +467,7 @@ const hub = (() => {
     const img = images[sports.indexOf(name)];
     const art = img
       ? '<img src="/icons/' + img + '.png" alt="">'
-      : icon(name === "Paintball" ? "crosshair" : "trophy");
+      : '<img src="/icons/' + (name === "Paintball" ? "paintball" : name === "Box Cricket" ? "box_cricket" : "other") + '.png" alt="">';
     return btn(
       "<span>" + art + "</span>" + safe(name),
       "hub.filter(this.textContent)",
