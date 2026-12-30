@@ -1,9 +1,11 @@
+import {dispatch} from '../lib/route.js'
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {initVenues} from '../lib/venues.js'
 import {initCalendar,calendar} from '../lib/calendar.js'
 import {initInstant,begin,reconcile,availability,deskRows} from '../lib/instant.js'
+for(const bps of [800,900,1000]){
 const db=new PGlite()
 const q=async(s,a)=>(await db.query(s,a)).rows
 await q('create schema slotzo_private')
@@ -20,23 +22,40 @@ let link,refunds=0
 const gateway=async(path,body,direct,key)=>{
  if(!path)return link={...body,id:'plink_'+body.description.split(' ').at(-2).split(':')[0],short_url:'https://rzp.io/test'}
  if(direct){
+   assert.equal(path,'/payments/pay_test/refund')
+   assert.equal(body.amount,50000)
    assert.equal(key,link.reference_id)
    refunds++
    return {id:'rfnd_123',payment_id:'pay_test',amount:50000,status:'processed'}
  }
  return {...link,status:'paid',amount_paid:50000,payments:[{payment_id:'pay_test',status:'captured',amount:50000}]}
 }
+const recipient='acc_1234567890ABCD'
+process.env.RAZORPAY_ROUTE_VENUES=JSON.stringify({[venue]:{account:recipient,bps}})
+let sends=0
+const send=()=>dispatch(q,link.id,async(path,body)=>{
+ sends++
+ assert.equal(path,'/payments/pay_test/transfers')
+ const t=body.transfers[0]
+ assert.equal(t.account,recipient)
+ assert.equal(t.amount,50000-5*bps)
+ return {items:[{id:'trf_test',source:'pay_test',currency:'INR',amount:t.amount,recipient,status:'pending'}]}
+})
 const pay=(hour,price=500)=>begin(q,user,{venue,day,hour,price},gateway)
 const verify=()=>reconcile(q,link.id,false,gateway)
 assert.equal((await pay(6))[0],409)
 assert.equal((await pay(9,1))[0],409)
 assert.equal((await pay(9))[0],200)
+await send();assert.equal(sends,0)
 assert(!(await free()).includes(9))
 assert.equal((await pay(9))[0],409)
 assert.equal((await q('select * from slotzo_private.calendar')).length,0)
 assert.equal((await verify()).status,'confirmed')
 assert.equal((await verify()).status,'confirmed')
 assert.equal((await q('select paid from slotzo_private.calendar'))[0].paid,true)
+await send();await send()
+assert.equal(sends,1)
+assert.equal((await q('select transfer from slotzo_private.splits'))[0].transfer,'trf_test')
 await pay(10)
 await calendar(q,{account:owner},'POST',{venue,day,hour:10,endHour:12,action:'block',reason:'Walk-in'})
 assert(!(await free()).includes(11))
@@ -45,5 +64,8 @@ await calendar(q,{account:owner},'POST',{venue,day,hour:10,action:'release'})
 assert.equal((await verify()).status,'refunded')
 assert.equal((await verify()).status,'refunded')
 assert.equal(refunds,1)
+await send();assert.equal(sends,1)
 assert.equal((await q('select * from slotzo_private.calendar where player is not null')).length,1)
+console.log('Simulation',bps/100+'%',{venue:500-bps/20,commission:bps/20,refund:500,sends,refunds})
 await db.close()
+}
