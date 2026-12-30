@@ -120,6 +120,7 @@ export default async function handler(req,res){
     res.status(status).json(data)
   }catch(err){
     if(err.constraint_name==='unique_court_name')return res.status(409).json({error:'That court already exists here. Choose a different court name.'})
+    console.error('venues error:', req.query.view, err?.code, err?.message)
     res.status(503).json({})
   }
 }
