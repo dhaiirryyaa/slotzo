@@ -8,13 +8,44 @@ const smartPlans = (() => {
     ["stays", "Stays"],
   ];
   const ACTIVITY_PRESETS = {
-    sports: ["Badminton", "Football", "Cricket", "Tennis", "Basketball", "Pickleball", "Padel", "Volleyball", "Table Tennis", "Swimming", "Paintball"],
+    sports: [
+      "Badminton",
+      "Football",
+      "Cricket",
+      "Tennis",
+      "Basketball",
+      "Pickleball",
+      "Padel",
+      "Volleyball",
+      "Table Tennis",
+      "Swimming",
+      "Paintball",
+    ],
     movies: ["IMAX Movie", "Late Show", "Weekend Premiere"],
     dining: ["Group Dinner", "Cafe Meetup", "Brunch"],
     events: ["Live Concert", "Comedy Show", "Workshop"],
     adventure: ["Trekking", "Go-Karting", "Bowling"],
     stays: ["Weekend Resort", "Villa Stay", "Farmstay"],
   };
+  const COVER_BY_ACTIVITY = {
+    badminton: "/6.jpg",
+    football: "/7.jpg",
+    cricket: "/2.jpg",
+    tennis: "/3.jpg",
+    basketball: "/4.jpg",
+    volleyball: "/8.jpg",
+    swimming: "/5.jpg",
+    dining: "/1.jpg",
+    movies: "/9.jpg",
+  };
+  const coverFor = (p) => {
+    const key = String(p.activity || "").toLowerCase();
+    for (const [k, url] of Object.entries(COVER_BY_ACTIVITY)) {
+      if (key.includes(k)) return url;
+    }
+    return COVER_BY_ACTIVITY[p.category] || "/7.jpg";
+  };
+
   let data = {
     myId: "",
     created: [],
@@ -23,17 +54,33 @@ const smartPlans = (() => {
     completed: [],
     community: [],
     notifications: [],
-    privacy: { allow_invites: true, show_in_matching: true, invite_scope: "everyone" },
+    privacy: {
+      allow_invites: true,
+      show_in_matching: true,
+      invite_scope: "everyone",
+    },
   };
-  let activeTab = "create";
+  let activeTab = "home";
   let myFilter = "created";
   let communityCat = "";
   let hostEl = null;
 
   const api = (qs = "", body) => mobileApi("?view=plans" + qs, body);
-  const clock = (h) => String(h).padStart(2, "0") + ":00";
-  const shareUrl = (code) => location.origin + "/?plan=" + encodeURIComponent(code);
+  const clock = (h) => {
+    const hr = Number(h) || 0;
+    const suffix = hr >= 12 ? "PM" : "AM";
+    const h12 = hr % 12 || 12;
+    return h12 + ":00 " + suffix;
+  };
+  const prettyDate = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso + "T12:00:00");
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "long" });
+  };
+  const shareUrl = (code) =>
+    location.origin + "/?plan=" + encodeURIComponent(code);
   const unreadCount = () => data.notifications.filter((n) => !n.read).length;
+  const spotsLeft = (p) => Math.max(0, (p.group_size || 0) - (p.accepted_count || 0));
 
   function toast(msg, isErr = false) {
     if (!hostEl) return;
@@ -54,40 +101,151 @@ const smartPlans = (() => {
       data = await api();
       const sharedCode = new URLSearchParams(location.search).get("plan");
       if (sharedCode) {
-        const res = await api("&share=" + encodeURIComponent(sharedCode)).catch(() => null);
-        if (res?.plan) openSharedPlan(res.plan);
+        const res = await api("&share=" + encodeURIComponent(sharedCode)).catch(
+          () => null,
+        );
+        if (res?.plan) openPlanDetail(res.plan, "community");
       }
       render();
-    } catch (e) {
-      if (hostEl) hostEl.innerHTML = '<div class="panel"><p>Could not load Smart Plans.</p></div>';
+    } catch {
+      if (hostEl)
+        hostEl.innerHTML =
+          '<div class="panel"><p>Could not load Smart Plans.</p></div>';
     }
   }
 
   function mount(container) {
     hostEl = container;
-    hostEl.innerHTML = '<div class="spWrap"><p class="spMuted">Loading Smart Plans…</p></div>';
+    hostEl.innerHTML =
+      '<div class="spWrap"><p class="spMuted">Loading Smart Plans…</p></div>';
     load();
   }
 
-  function renderTabs() {
-    const unread = unreadCount();
+  function renderHome() {
+    const nearPlans = data.community.slice(0, 4);
     const invCount = data.invited.length;
-    return `<div class="spTabs">
-      <button type="button" class="chip" data-tab="create" aria-pressed="${activeTab === "create"}">Create Plan</button>
-      <button type="button" class="chip" data-tab="mine" aria-pressed="${activeTab === "mine"}">My Plans${invCount ? " (" + invCount + ")" : ""}</button>
-      <button type="button" class="chip" data-tab="community" aria-pressed="${activeTab === "community"}">Community</button>
-      <button type="button" class="chip" data-tab="alerts" aria-pressed="${activeTab === "alerts"}">Alerts${unread ? " · " + unread : ""}</button>
+    const unread = unreadCount();
+    return `
+      <div class="spHeroHead">
+        <h2>Plan something exciting</h2>
+        <p>Find people. Make plans. Go do it.</p>
+      </div>
+      <button type="button" class="spCreateBanner" data-tab="create">
+        <span class="spBannerIcon">${icon("calendar-plus")}</span>
+        <span class="spBannerText">
+          <strong>Create a new plan</strong>
+          <small>Set your budget, activity, date and preferences.</small>
+        </span>
+        <span class="spBannerArrow">→</span>
+      </button>
+      <div class="spSectionHead"><h3>Your planning space</h3></div>
+      <div class="spSpaceGrid">
+        <button type="button" class="spSpaceCard" data-tab="match">
+          ${icon("users")}
+          <strong>Find players</strong>
+          <small>Match with others</small>
+        </button>
+        <button type="button" class="spSpaceCard" data-tab="invite">
+          ${icon("user-plus")}
+          <strong>Invite friends</strong>
+          <small>Build your group</small>
+        </button>
+        <button type="button" class="spSpaceCard" data-tab="community">
+          ${icon("messages-square")}
+          <strong>Community plans</strong>
+          <small>Join public plans</small>
+        </button>
+        <button type="button" class="spSpaceCard" data-tab="mine">
+          ${icon("clipboard-list")}
+          <strong>My plans${invCount ? " (" + invCount + ")" : ""}</strong>
+          <small>Manage activities</small>
+        </button>
+      </div>
+      <div class="spSectionHead">
+        <h3>Plans near you</h3>
+        <button type="button" class="spLinkBtn" data-tab="community">See all →</button>
+      </div>
+      <div class="spNearList">
+        ${
+          nearPlans
+            .map((p) => {
+              const left = spotsLeft(p);
+              return `<article class="spNearCard" data-detail="${p.id}" data-detail-mode="community">
+                <div class="spNearImgWrap">
+                  <img src="${coverFor(p)}" alt="${safe(p.activity)}">
+                  <span class="spNearPill">${left > 0 ? "Looking for players" : "Full"}</span>
+                </div>
+                <div class="spNearBody">
+                  <strong>${safe(p.title)}${left > 0 ? " – " + left + " more needed" : ""}</strong>
+                  <small>${safe(p.location)} · ${prettyDate(p.plan_date)} · ₹${p.per_person_budget}/person</small>
+                </div>
+              </article>`;
+            })
+            .join("") ||
+          `<div class="panel spEmpty">
+            <p>No public plans nearby yet.</p>
+            <button type="button" class="cta" data-tab="create">Create the first plan →</button>
+          </div>`
+        }
+      </div>
+      <button type="button" class="spAlertsBar" data-tab="alerts">
+        <span>${icon("bell")} Notifications &amp; Privacy</span>
+        <span class="spAlertsCount">${unread ? unread + " unread" : "Manage →"}</span>
+      </button>
+    `;
+  }
+
+  function renderInviteHub() {
+    const firstPlan = data.created[0];
+    return `
+      <div class="spBackBar"><button type="button" class="chip" data-tab="home">← Plan home</button></div>
+      <div class="spOptionList">
+        <button type="button" class="spOptionRow" id="spOptUserId">
+          <span class="spOptionIcon">${icon("user-plus")}</span>
+          <div>
+            <strong>Invite specific players</strong>
+            <small>Enter SLOTZO User ID or select friends from your connections.</small>
+          </div>
+        </button>
+        <button type="button" class="spOptionRow" data-tab="match">
+          <span class="spOptionIcon">${icon("users")}</span>
+          <div>
+            <strong>Find players</strong>
+            <small>Let SLOTZO match you with people who share your activity, budget, location and availability.</small>
+          </div>
+        </button>
+        <button type="button" class="spOptionRow" data-tab="community">
+          <span class="spOptionIcon">${icon("globe")}</span>
+          <div>
+            <strong>Post in Community</strong>
+            <small>Publish your plan to a relevant community group and let interested players join.</small>
+          </div>
+        </button>
+      </div>
+      <div class="panel spIdBar">
+        <small>Your SlotZo User ID</small>
+        <code>${safe(data.myId || "—")}</code>
+        <button type="button" class="chip" id="spCopyMyId">Copy</button>
+      </div>
+      ${
+        !firstPlan
+          ? '<div class="panel spEmpty"><p>Create a plan first to send invites.</p><button type="button" class="cta" data-tab="create">Create a plan</button></div>'
+          : ""
+      }
+    `;
+  }
+
+  function renderBackHeader(title) {
+    return `<div class="spBackBar">
+      <button type="button" class="chip" data-tab="home">← Back</button>
+      <h3>${title}</h3>
     </div>`;
   }
 
   function renderCreate() {
     const today = day();
-    return `<form class="panel spForm" id="spCreateForm">
-      <div class="spIdBar">
-        <small>Your SlotZo User ID</small>
-        <code>${safe(data.myId || "—")}</code>
-        <button type="button" class="chip" id="spCopyMyId">Copy</button>
-      </div>
+    return `${renderBackHeader("Create a new plan")}
+    <form class="panel spForm" id="spCreateForm">
       <label>Category
         <select name="category" id="spCat">
           ${CATEGORIES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}
@@ -98,10 +256,10 @@ const smartPlans = (() => {
           <input name="activity" id="spActivity" list="spActList" required maxlength="48" placeholder="Badminton" value="Badminton">
           <datalist id="spActList">${ACTIVITY_PRESETS.sports.map((x) => `<option value="${x}">`).join("")}</datalist>
         </label>
-        <label>Title (optional)<input name="title" maxlength="80" placeholder="Weekend doubles"></label>
+        <label>Plan title<input name="title" maxlength="80" placeholder="Badminton evening!"></label>
       </div>
       <div class="pair">
-        <label>Budget (₹)<input name="budget_amount" type="number" required min="1" max="1000000" value="400"></label>
+        <label>Budget (₹)<input name="budget_amount" type="number" required min="1" max="1000000" value="500"></label>
         <label>Budget basis
           <select name="budget_basis">
             <option value="per_person">Per person</option>
@@ -115,85 +273,81 @@ const smartPlans = (() => {
       </div>
       <div class="pair">
         <label>Date<input name="plan_date" type="date" required min="${today}" value="${today}"></label>
-        <label>Start hour (IST)<input name="start_hour" type="number" required min="0" max="23" value="18"></label>
+        <label>Start hour (IST)<input name="start_hour" type="number" required min="0" max="23" value="17"></label>
       </div>
       <div class="pair">
-        <label>Location / Area<input name="location" required maxlength="80" placeholder="RR Nagar, Bengaluru" value="Bengaluru"></label>
-        <label>Max travel (km)<input name="max_distance_km" type="number" min="1" max="500" placeholder="10"></label>
+        <label>Location / Area<input name="location" required maxlength="80" placeholder="Bengaluru" value="Bengaluru"></label>
+        <label>Max travel (km)<input name="max_distance_km" type="number" min="1" max="500" placeholder="5" value="5"></label>
       </div>
       <div class="pair">
         <label>Setting
           <select name="setting"><option>Any</option><option>Indoor</option><option>Outdoor</option></select>
         </label>
-        <label>Skill / Group vibe
+        <label>Skill / vibe
           <select name="skill"><option>Any level</option><option>Beginner</option><option>Intermediate</option><option>Competitive</option></select>
         </label>
       </div>
       <label>Notes / Preferences<input name="notes" maxlength="240" placeholder="Extra rackets available, split shuttle cost"></label>
-      <label class="spCheck"><input type="checkbox" name="community_published" checked> Publish to Community so players can request to join</label>
-      <button type="submit" class="cta">Create Smart Plan →</button>
+      <label class="spCheck"><input type="checkbox" name="community_published" checked> Post in Community so players can join</label>
+      <button type="submit" class="spPrimaryGreen">Publish plan</button>
     </form>`;
   }
 
-  function planCard(p, mode) {
+  function renderPlanDetailCard(p, mode) {
+    const left = spotsLeft(p);
     const waText = [
       `Join my SlotZo plan: ${p.title}`,
-      `${p.activity} · ${p.plan_date} at ${clock(p.start_hour)} IST (${p.duration_hours}h)`,
+      `${p.activity} · ${prettyDate(p.plan_date)} at ${clock(p.start_hour)} IST (${p.duration_hours}h)`,
       `Area: ${p.location} · ₹${p.per_person_budget}/person`,
       `Open plan: ${shareUrl(p.share_code)}`,
     ].join("\n");
-    const pendingReqs = (p.participants || []).filter((m) => m.status === "pending" && m.role === "requester");
-    const acceptedList = (p.participants || []).filter((m) => m.status === "accepted");
-    return `<article class="panel spCard">
-      <div class="spCardTop">
-        <span class="spBadge">${safe(p.category)}</span>
-        <span class="spStatus ${p.status}">${safe(p.status)}</span>
+    return `<article class="spDetailCard">
+      <div class="spDetailTopRow">
+        <span class="spStatusPill">${left > 0 ? "Open to join" : safe(p.status)}</span>
+        <a class="spShareIcon" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer" aria-label="Share">${icon("share-2")}</a>
       </div>
+      <div class="spDetailCover"><img src="${coverFor(p)}" alt="${safe(p.activity)}"></div>
       <h3>${safe(p.title)}</h3>
-      <p class="spMeta">
-        ${safe(p.activity)} · ${safe(p.plan_date)} at ${clock(p.start_hour)} IST · ${p.duration_hours}h<br>
-        ${safe(p.location)}${p.max_distance_km ? " (≤" + p.max_distance_km + " km)" : ""} · Group: ${p.accepted_count}/${p.group_size}<br>
-        Budget: ₹${p.per_person_budget}/person (₹${p.total_budget} total)
-      </p>
-      ${p.preferences?.notes ? `<p class="spNotes">${safe(p.preferences.notes)}</p>` : ""}
-      ${p.booking_reference ? `<div class="spLinked">Booking linked · Ref #${safe(String(p.booking_reference).slice(0, 8).toUpperCase())}</div>` : ""}
-      ${
-        mode === "created" && pendingReqs.length
-          ? `<div class="spReqBox"><small>Join requests (${pendingReqs.length})</small>${pendingReqs
-              .map(
-                (r) => `<div class="spReqRow"><span>${safe(r.name)} <small>${safe(r.user_id)}</small></span>
-                  <div>
-                    <button type="button" class="chip active" data-req="accepted" data-plan="${p.id}" data-user="${r.account}">Accept</button>
-                    <button type="button" class="chip" data-req="rejected" data-plan="${p.id}" data-user="${r.account}">Reject</button>
-                  </div></div>`,
-              )
-              .join("")}</div>`
-          : ""
-      }
-      <div class="spMembers">
-        ${acceptedList.map((m) => `<span class="spMember">${safe(m.name)}</span>`).join("")}
+      <div class="spInfoRows">
+        <div>${icon("calendar-days")}<span>${prettyDate(p.plan_date)} · ${clock(p.start_hour)}</span></div>
+        <div>${icon("map-pin")}<span>${safe(p.location)}${p.max_distance_km ? " · Within " + p.max_distance_km + " km" : ""}</span></div>
+        <div>${icon("wallet")}<span>₹${p.per_person_budget} per person</span></div>
+        <div>${icon("users")}<span>${p.accepted_count} of ${p.group_size} players confirmed</span></div>
       </div>
-      <div class="spActions">
-        <a class="chip" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer">Share WhatsApp</a>
+      <div class="spPlayersStrip">
+        <strong>Players</strong>
+        <div>
+          <span class="spConfirmedTag">${p.accepted_count} confirmed</span>
+          <span class="spLeftTag">${left} spots left</span>
+        </div>
+      </div>
+      <div class="spDetailBtns">
         ${
           mode === "created"
-            ? `<button type="button" class="chip" data-invite="${p.id}">Invite by ID</button>
-               <button type="button" class="chip" data-match="${p.id}">Smart Matches</button>
-               <button type="button" class="chip active" data-venues="${p.id}">Find Venue &amp; Split</button>
-               <button type="button" class="chip" data-edit="${p.id}">Edit</button>
-               <button type="button" class="chip" data-complete="${p.id}">Complete</button>
-               <button type="button" class="chip deskDangerBtn" data-cancel="${p.id}">Cancel</button>`
+            ? `<button type="button" class="spPrimaryGreen" data-venues="${p.id}">Find Venue &amp; Split</button>
+               <button type="button" class="spOutlineBtn" data-match="${p.id}">Find matching players</button>
+               <div class="spMiniBtns">
+                 <button type="button" class="chip" data-invite="${p.id}">Invite ID</button>
+                 <button type="button" class="chip" data-edit="${p.id}">Edit</button>
+                 <button type="button" class="chip" data-complete="${p.id}">Complete</button>
+                 <button type="button" class="chip deskDangerBtn" data-cancel="${p.id}">Cancel</button>
+               </div>`
             : mode === "invited"
-              ? `<button type="button" class="chip active" data-respond="accepted" data-plan="${p.id}">Accept</button>
-                 <button type="button" class="chip" data-respond="rejected" data-plan="${p.id}">Decline</button>`
+              ? `<button type="button" class="spPrimaryGreen" data-respond="accepted" data-plan="${p.id}">Accept invite</button>
+                 <button type="button" class="spOutlineBtn" data-respond="rejected" data-plan="${p.id}">Decline</button>`
               : mode === "community"
-                ? `<button type="button" class="chip active" data-join="${p.id}">Request to join</button>`
-                : mode === "joined"
-                  ? `<button type="button" class="chip" data-venues="${p.id}">View Venues</button>`
-                  : ""
+                ? `<button type="button" class="spPrimaryGreen" data-join="${p.id}">Request to join</button>
+                   <a class="spOutlineBtn" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer">Share to community</a>`
+                : `<button type="button" class="spOutlineBtn" data-venues="${p.id}">View venues</button>`
         }
       </div>
     </article>`;
+  }
+
+  function openPlanDetail(p, mode) {
+    popup(renderPlanDetailCard(p, mode));
+    paint();
+    bindPlanActions(dlg);
   }
 
   function renderMine() {
@@ -204,7 +358,8 @@ const smartPlans = (() => {
       completed: data.completed.length,
     };
     const items = data[myFilter] || [];
-    return `<div class="spSubTabs">
+    return `${renderBackHeader("My plans")}
+    <div class="spSubTabs">
       ${[
         ["created", "Created"],
         ["invited", "Invitations"],
@@ -218,8 +373,8 @@ const smartPlans = (() => {
         .join("")}
     </div>
     <div class="spList">${
-      items.map((p) => planCard(p, myFilter)).join("") ||
-      `<div class="panel spEmpty"><p>No plans in ${myFilter} yet.</p></div>`
+      items.map((p) => renderPlanDetailCard(p, myFilter)).join("") ||
+      `<div class="panel spEmpty"><p>No plans in ${myFilter} yet.</p><button type="button" class="cta" data-tab="create">Create a plan</button></div>`
     }</div>`;
   }
 
@@ -227,7 +382,8 @@ const smartPlans = (() => {
     const items = data.community.filter(
       (p) => !communityCat || p.category === communityCat,
     );
-    return `<div class="spSubTabs">
+    return `${renderBackHeader("Community plans")}
+    <div class="spSubTabs">
       <button type="button" class="chip" data-ccat="" aria-pressed="${!communityCat}">All</button>
       ${CATEGORIES.map(
         ([k, l]) =>
@@ -235,14 +391,28 @@ const smartPlans = (() => {
       ).join("")}
     </div>
     <div class="spList">${
-      items.map((p) => planCard(p, "community")).join("") ||
-      '<div class="panel spEmpty"><p>No open community plans for this category yet.</p></div>'
+      items.map((p) => renderPlanDetailCard(p, "community")).join("") ||
+      '<div class="panel spEmpty"><p>No open community plans yet.</p></div>'
     }</div>`;
+  }
+
+  function renderMatchTab() {
+    const firstPlan = data.created[0];
+    return `${renderBackHeader("Find players")}
+      ${
+        firstPlan
+          ? `<div class="panel">
+              <p class="spMuted">Showing smart matches for <strong>${safe(firstPlan.title)}</strong> (${safe(firstPlan.activity)} · ${safe(firstPlan.location)})</p>
+              <button type="button" class="spPrimaryGreen" data-match="${firstPlan.id}">Load matching players</button>
+            </div>`
+          : `<div class="panel spEmpty"><p>Create a plan first so SLOTZO can match players by activity, budget, location &amp; schedule.</p><button type="button" class="cta" data-tab="create">Create a plan</button></div>`
+      }`;
   }
 
   function renderAlerts() {
     const pr = data.privacy || {};
-    return `<div class="panel spPrivacy">
+    return `${renderBackHeader("Alerts & privacy")}
+    <div class="panel spPrivacy">
       <h3>Privacy &amp; Invitations</h3>
       <form id="spPrivacyForm" class="spForm">
         <label class="spCheck"><input type="checkbox" name="allow_invites" ${pr.allow_invites ? "checked" : ""}> Allow other players to invite me</label>
@@ -254,7 +424,7 @@ const smartPlans = (() => {
             <option value="nobody" ${pr.invite_scope === "nobody" ? "selected" : ""}>Nobody</option>
           </select>
         </label>
-        <button type="submit" class="chip active">Save privacy settings</button>
+        <button type="submit" class="spPrimaryGreen">Save privacy settings</button>
       </form>
     </div>
     <div class="panel">
@@ -270,29 +440,6 @@ const smartPlans = (() => {
           .join("") || '<p class="spMuted">No notifications yet.</p>'
       }</div>
     </div>`;
-  }
-
-  function openSharedPlan(plan) {
-    popup(
-      `<h2>Shared Plan</h2>
-       <p><strong>${safe(plan.title)}</strong></p>
-       <p>${safe(plan.activity)} · ${safe(plan.plan_date)} at ${clock(plan.start_hour)} IST (${plan.duration_hours}h)<br>
-       ${safe(plan.location)} · ₹${plan.per_person_budget}/person</p>
-       <button type="button" class="cta" id="spJoinShared">Request to join</button>`,
-    );
-    const btn = document.querySelector("#spJoinShared");
-    if (btn) {
-      btn.onclick = async () => {
-        try {
-          await api("", { action: "requestJoin", planId: plan.id });
-          dlg.close();
-          toast("Join request sent!");
-          load();
-        } catch (e) {
-          toast(e.message, true);
-        }
-      };
-    }
   }
 
   function openInviteModal(planId) {
@@ -319,7 +466,11 @@ const smartPlans = (() => {
         out.querySelectorAll("[data-send-inv]").forEach((b) => {
           b.onclick = async () => {
             try {
-              await api("", { action: "invite", planId, target: b.dataset.sendInv });
+              await api("", {
+                action: "invite",
+                planId,
+                target: b.dataset.sendInv,
+              });
               b.textContent = "Invited";
               b.disabled = true;
               load();
@@ -350,12 +501,17 @@ const smartPlans = (() => {
                 <button type="button" class="chip active" data-inv-match="${m.account}">Invite</button>
               </div>`,
             )
-            .join("") || "<p>No player matches available yet. Share your plan link on WhatsApp!</p>"),
+            .join("") ||
+            "<p>No matches yet. Share your plan link on WhatsApp!</p>"),
       );
       document.querySelectorAll("[data-inv-match]").forEach((b) => {
         b.onclick = async () => {
           try {
-            await api("", { action: "invite", planId, target: b.dataset.invMatch });
+            await api("", {
+              action: "invite",
+              planId,
+              target: b.dataset.invMatch,
+            });
             b.textContent = "Invited";
             b.disabled = true;
             load();
@@ -410,7 +566,7 @@ const smartPlans = (() => {
            <label>Start hour<input name="start_hour" type="number" min="0" max="23" required value="${plan.start_hour}"></label>
          </div>
          <label class="spCheck"><input type="checkbox" name="community_published" ${plan.community_published ? "checked" : ""}> Visible in Community</label>
-         <button type="submit" class="cta">Save changes</button>
+         <button type="submit" class="spPrimaryGreen">Save changes</button>
        </form>`,
     );
     document.querySelector("#spEditForm").onsubmit = async (e) => {
@@ -434,20 +590,85 @@ const smartPlans = (() => {
     };
   }
 
+  function bindPlanActions(scope) {
+    scope.querySelectorAll("[data-invite]").forEach(
+      (b) => (b.onclick = () => openInviteModal(b.dataset.invite)),
+    );
+    scope.querySelectorAll("[data-match]").forEach(
+      (b) => (b.onclick = () => openMatchesModal(b.dataset.match)),
+    );
+    scope.querySelectorAll("[data-venues]").forEach(
+      (b) => (b.onclick = () => openVenuesModal(b.dataset.venues)),
+    );
+    scope.querySelectorAll("[data-edit]").forEach((b) => {
+      b.onclick = () => {
+        const p = data.created.find((x) => x.id === b.dataset.edit);
+        if (p) openEditModal(p);
+      };
+    });
+    scope.querySelectorAll("[data-complete]").forEach((b) => {
+      b.onclick = async () => {
+        await api("", { action: "complete", id: b.dataset.complete });
+        if (dlg.open) dlg.close();
+        toast("Plan marked completed.");
+        load();
+      };
+    });
+    scope.querySelectorAll("[data-cancel]").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm("Cancel this plan and notify participants?")) return;
+        await api("", { action: "cancel", id: b.dataset.cancel });
+        if (dlg.open) dlg.close();
+        toast("Plan cancelled.");
+        load();
+      };
+    });
+    scope.querySelectorAll("[data-respond]").forEach((b) => {
+      b.onclick = async () => {
+        await api("", {
+          action: "respondInvite",
+          planId: b.dataset.plan,
+          decision: b.dataset.respond,
+        });
+        if (dlg.open) dlg.close();
+        toast("Response sent!");
+        load();
+      };
+    });
+    scope.querySelectorAll("[data-join]").forEach((b) => {
+      b.onclick = async () => {
+        try {
+          await api("", { action: "requestJoin", planId: b.dataset.join });
+          b.textContent = "Requested";
+          b.disabled = true;
+          toast("Join request sent!");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      };
+    });
+  }
+
   function render() {
     if (!hostEl) return;
     hostEl.innerHTML = `<div class="spWrap">
-      ${renderTabs()}
       ${
-        activeTab === "create"
-          ? renderCreate()
-          : activeTab === "mine"
-            ? renderMine()
-            : activeTab === "community"
-              ? renderCommunity()
-              : renderAlerts()
+        activeTab === "home"
+          ? renderHome()
+          : activeTab === "create"
+            ? renderCreate()
+            : activeTab === "invite"
+              ? renderInviteHub()
+              : activeTab === "match"
+                ? renderMatchTab()
+                : activeTab === "mine"
+                  ? renderMine()
+                  : activeTab === "community"
+                    ? renderCommunity()
+                    : renderAlerts()
       }
     </div>`;
+    paint();
 
     hostEl.querySelectorAll("[data-tab]").forEach((b) => {
       b.onclick = () => {
@@ -467,6 +688,24 @@ const smartPlans = (() => {
         render();
       };
     });
+    hostEl.querySelectorAll("[data-detail]").forEach((card) => {
+      card.onclick = () => {
+        const p = data.community.find((x) => x.id === card.dataset.detail);
+        if (p) openPlanDetail(p, card.dataset.detailMode || "community");
+      };
+    });
+
+    const optUserId = hostEl.querySelector("#spOptUserId");
+    if (optUserId) {
+      optUserId.onclick = () => {
+        const firstPlan = data.created[0];
+        if (firstPlan) openInviteModal(firstPlan.id);
+        else {
+          activeTab = "create";
+          render();
+        }
+      };
+    }
 
     const copyId = hostEl.querySelector("#spCopyMyId");
     if (copyId) {
@@ -501,7 +740,7 @@ const smartPlans = (() => {
           await api("", body);
           activeTab = "mine";
           myFilter = "created";
-          toast("Smart Plan created!");
+          toast("Plan published!");
           await load();
         } catch (err) {
           toast(err.message, true);
@@ -537,56 +776,7 @@ const smartPlans = (() => {
       };
     }
 
-    hostEl.querySelectorAll("[data-invite]").forEach((b) => (b.onclick = () => openInviteModal(b.dataset.invite)));
-    hostEl.querySelectorAll("[data-match]").forEach((b) => (b.onclick = () => openMatchesModal(b.dataset.match)));
-    hostEl.querySelectorAll("[data-venues]").forEach((b) => (b.onclick = () => openVenuesModal(b.dataset.venues)));
-    hostEl.querySelectorAll("[data-edit]").forEach((b) => {
-      b.onclick = () => {
-        const p = data.created.find((x) => x.id === b.dataset.edit);
-        if (p) openEditModal(p);
-      };
-    });
-    hostEl.querySelectorAll("[data-complete]").forEach((b) => {
-      b.onclick = async () => {
-        await api("", { action: "complete", id: b.dataset.complete });
-        toast("Plan marked completed.");
-        load();
-      };
-    });
-    hostEl.querySelectorAll("[data-cancel]").forEach((b) => {
-      b.onclick = async () => {
-        if (!confirm("Cancel this plan and notify participants?")) return;
-        await api("", { action: "cancel", id: b.dataset.cancel });
-        toast("Plan cancelled.");
-        load();
-      };
-    });
-    hostEl.querySelectorAll("[data-respond]").forEach((b) => {
-      b.onclick = async () => {
-        await api("", { action: "respondInvite", planId: b.dataset.plan, decision: b.dataset.respond });
-        toast("Response sent!");
-        load();
-      };
-    });
-    hostEl.querySelectorAll("[data-req]").forEach((b) => {
-      b.onclick = async () => {
-        await api("", { action: "manageRequest", planId: b.dataset.plan, target: b.dataset.user, decision: b.dataset.req });
-        toast("Request updated.");
-        load();
-      };
-    });
-    hostEl.querySelectorAll("[data-join]").forEach((b) => {
-      b.onclick = async () => {
-        try {
-          await api("", { action: "requestJoin", planId: b.dataset.join });
-          b.textContent = "Requested";
-          b.disabled = true;
-          toast("Join request sent to creator!");
-        } catch (err) {
-          toast(err.message, true);
-        }
-      };
-    });
+    bindPlanActions(hostEl);
   }
 
   return { mount };
