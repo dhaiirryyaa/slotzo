@@ -6,7 +6,7 @@ function ownerDesk(index, date) {
   const clock = (h) => String(h).padStart(2, "0") + ":00";
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const first = hours.find((h) => future(date, clock(h)));
-  const states = ["All", "Checkout", "Booked", "Open", "Blocked", "Cancelled"];
+  const states = ["All", "Checkout", "Booked", "Open", "Blocked", "Cancelled", "Past", "Closing"];
   const notifSupported =
     window.isSecureContext && typeof Notification !== "undefined";
   const alertKey = "slotzo:owner-alerts";
@@ -34,7 +34,7 @@ function ownerDesk(index, date) {
   const shortRef = (ref) =>
     ref ? "#" + String(ref).slice(0, 8).toUpperCase() : "";
   const csvCell = (v) => {
-    const s = String(v ?? "");
+    const s = String(v ?? "").replace(/^(?=\s*[=+@-])/, "'");
     return /[",\r\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
   };
   const baseTitle = document.title.replace(/^\(\d+\)\s*/, "");
@@ -180,7 +180,10 @@ function ownerDesk(index, date) {
     search = el("[type=search]"),
     updated = el("#deskUpdated"),
     alertBanner = el("#deskAlertBanner");
-  const show = (d) => ownerDesk(index, d);
+  const show = (d) => {
+    if(d<day(-365)||d>day(365))return
+    ownerDesk(index,d)
+  };
   function showStatus(text, isError = false) {
     clearTimeout(statusTimer);
     if (!text) {
@@ -596,7 +599,7 @@ function ownerDesk(index, date) {
                     : "Passed"
                   : r.state;
           const disabled =
-            !isFuture && r.state !== "Booked" && !r.reference ? "disabled" : "";
+            !r.reference && (!isFuture || !["Open","Blocked"].includes(r.state)) ? "disabled" : "";
           return (
             '<button type="button" class="slotTile" data-state="' +
             r.state +

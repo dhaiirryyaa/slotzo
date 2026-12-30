@@ -207,7 +207,7 @@ const hub = (() => {
       await read();
       db.readAt = state.notices[0]?.created;
       save();
-      header(mobileIndex);
+      if(!ownerLogin)header(mobileIndex);
       popup(
         "<h2>Notifications</h2>" +
           (state.upcoming || [])
@@ -233,7 +233,7 @@ const hub = (() => {
   }
   async function support() {
     const reason = prompt(
-      "Describe your issue. Include a contact email if you need a reply. Never include passwords or card details.",
+      "Describe your issue and include your booking ID if relevant. Never include passwords, PINs or card details.",
     );
     if (reason)
       try {
@@ -321,6 +321,10 @@ const hub = (() => {
             ),
           )
           .join("") +
+        "<h2>Payment follow-up</h2>" +
+        ((state.payments||[]).map(p=>'<p>'+safe(p.name)+' · ₹'+p.amount+' · '+safe(p.status==='confirmed'?'Transfer '+p.transfer:'Refund '+p.status)+'<br><code>'+safe(p.id)+'</code></p>').join('')||'<p>No flagged checkouts.</p>')+
+        "<h2>Account deletion requests</h2>" +
+        ((state.deletions||[]).map(d=>'<p>'+safe(d.requested_at.slice(0,10))+' · <code>'+safe(d.account)+'</code></p>').join('')||'<p>No pending requests.</p>')+
         "<h2>Reports & support</h2>" +
         (state.reports
           .map(
@@ -328,14 +332,18 @@ const hub = (() => {
               "<p>" +
               safe(r.reason) +
               "</p>" +
+              btn("Reply & resolve", "hub.resolve(" + i + ",true)") +
               btn("Resolve", "hub.resolve(" + i + ")"),
           )
           .join("") || "All clear"),
     );
   }
-  async function resolve(i) {
+  async function resolve(i,respond=false) {
+    const reply=respond?prompt("Reply to the reporter in SlotZo notifications (up to 500 characters)")?.trim():""
+    if(respond&&(!reply||reply.length>500))return
+    if(!respond&&!confirm("Close this report without a reply?"))return
     try {
-      await api({ action: "resolve", id: state.reports[i].id });
+      await api({ action: "resolve", id: state.reports[i].id, reply });
       await read();
       reports();
     } catch (e) {
@@ -481,7 +489,7 @@ const hub = (() => {
             '<article class="panel">' +
             venueGallery(v, i, true) +
             "<h3>" +
-            safe(v.name) +
+            safe([v.name,v.info?.court].filter(Boolean).join(" · ")) +
             "</h3><p>" +
             safe(v.sport) +
             " · " +
@@ -489,11 +497,13 @@ const hub = (() => {
             " · ₹" +
             v.price +
             "/hr<br>" +
-            (r.next
+            (mobileIndex===8&&categoryIndex===1&&r.weekend
+              ? "Weekend · "+safe(r.weekend.slice(0,16))+" IST"
+              : r.next
               ? "Next slot " + safe(r.next.slice(0, 16)) + " IST"
               : "Check availability") +
             "</p>" +
-            btn("View slots", "mobileSchedule(" + i + ")", "chip active") +
+            btn("View slots", "mobileSchedule(" + i + (mobileIndex===8&&categoryIndex===1&&r.weekend?",'"+r.weekend.slice(0,10)+"'":"") + ")", "chip active") +
             (hide ? btn("Not interested", "hub.dismiss(" + i + ")") : "") +
             "</article>"
           );
@@ -569,9 +579,7 @@ const hub = (() => {
       [
         "All",
         ...new Set(matches.map((v) => v.sport)),
-        "Dining",
-        "Movies",
-        "Events",
+
       ]
         .map((x, i) => btn(safe(x), "hub.topic(this.textContent," + i + ")"))
         .join("") +
@@ -591,11 +599,6 @@ const hub = (() => {
   }
   function topic(t, i) {
     if (!i) return personal();
-    if (categories.includes(t)) {
-      categoryIndex = categories.indexOf(t);
-      mobileTab(8);
-      return;
-    }
     root
       .querySelectorAll(".rail button")
       .forEach((el, j) => el.classList.toggle("active", j === i));
@@ -607,27 +610,18 @@ const hub = (() => {
     );
     paint();
   }
-  let categoryIndex = 4;
+  let categoryIndex = 0;
   function experiences() {
     root.innerHTML =
       feature("Experiences", "compass") +
       offers() +
       '<div class="search">' +
       icon("search") +
-      '<input type="search" placeholder="Search activities, stays, movies…" oninput="hub.results(this.value)"></div><div class="tiles">' +
+      '<input type="search" placeholder="Search sports, venues or areas…" oninput="hub.results(this.value)"></div><div class="tiles">' +
       categories
         .map((x, i) =>
           btn(
-            icon(
-              [
-                "clapperboard",
-                "bed",
-                "calendar-days",
-                "utensils",
-                "trees",
-                "plane",
-              ][i],
-            ) + safe(x),
+            icon(["compass","calendar-days","sun","warehouse","trees","ticket"][i]) + safe(x),
             "hub.category(" + i + ")",
             categoryIndex === i ? "active" : "",
           ),
@@ -638,71 +632,26 @@ const hub = (() => {
   }
   function category(i) {
     categoryIndex = i;
-    experiences();
-  }
-  function weekend() {
-    const options = listings
-      .filter((v) => local(v) && rank(v).weekend)
-      .sort(
-        (a, b) =>
-          rank(b).views - rank(a).views ||
-          rank(a).weekend.localeCompare(rank(b).weekend),
-      );
-    return (
-      row("This weekend") +
-      (options.length
-        ? options
-            .map((v) => {
-              const when = rank(v).weekend;
-              return btn(
-                safe(v.name) +
-                  " · " +
-                  safe(v.sport) +
-                  "<br>" +
-                  safe(when.slice(0, 16)) +
-                  " IST · ₹" +
-                  v.price +
-                  "/hr →",
-                "mobileSchedule(" +
-                  listings.indexOf(v) +
-                  ",'" +
-                  when.slice(0, 10) +
-                  "')",
-                "chip wideBtn",
-              );
-            })
-            .join("")
-        : "<p>No weekend slots open in this area yet.</p>")
-    );
+    root.querySelectorAll('.tiles button').forEach((b,n)=>b.classList.toggle('active',n===i))
+    results(root.querySelector('input[type=search]').value);
   }
   function results(t) {
-    const q = t.toLowerCase().trim();
-    const list = listings.filter(
-      (v) =>
-        local(v) &&
-        [v.sport, v.area, v.name].join(" ").toLowerCase().includes(q),
-    );
-    const show = !q
-      ? [categoryIndex]
-      : categories
-          .map((_, i) => i)
-          .filter(
-            (i) =>
-              categories[i].toLowerCase().includes(q) ||
-              (i === 4 && list.length),
-          );
-    $("#results").innerHTML =
-      show
-        .map(
-          (i) =>
-            (i === 4 && !q ? "" : row(safe(categories[i]))) +
-            (i === 4
-              ? (!q ? weekend() : "") +
-                cards(q === "activities" ? listings.filter(local) : list)
-              : "<p>Coming soon · Awaiting verified partners in Bengaluru.</p>"),
-        )
-        .join("") || "<p>No matches in this area.</p>";
-    paint();
+    const q=t.trim().toLowerCase()
+    const list=listings.filter(v=>local(v)&&[v.name,v.sport,v.area,v.info?.court,...(v.info?.packages||[]).map(p=>p.name)].join(' ').toLowerCase().includes(q))
+    const matches=list.filter(v=>{
+      const r=rank(v)
+      switch(categoryIndex){
+        case 1:return !!r.weekend
+        case 2:return r.next?.startsWith(day())
+        case 3:return ['Indoor','Both'].includes(v.info?.setting)
+        case 4:return ['Outdoor','Both'].includes(v.info?.setting)
+        case 5:return v.info?.packages?.length
+        default:return true
+      }
+    })
+    $("#results").innerHTML=row(safe(categories[categoryIndex]))+(matches.length?cards(matches):
+      '<p>No matching venues here. Try another area or filter.</p>'+btn('All activities',"root.querySelector('input[type=search]').value='';hub.category(0)"))
+    paint()
   }
   let planPosition,
     planData,
@@ -749,12 +698,12 @@ const hub = (() => {
         'type="number" required min="1" max="24"',
       ) +
       select("Setting", "setting", ["Any", "Indoor", "Outdoor"], p.setting) +
-      field(
+      (androidShell ? "" : field(
         "Max distance · km",
         "distance",
         p.distance,
         'type="number" min="1" max="500" placeholder="Optional · uses GPS"',
-      ) +
+      )) +
       "</div><h3>Interests</h3>" +
       checks(p.interests || []) +
       submit("Find plans →") +
@@ -885,14 +834,16 @@ const hub = (() => {
   }
   function reserve(i) {
     const s = routes[chosen][i];
-    if(s.v.info?.court||s.v.info?.packages?.length)return mobileSchedule(listings.indexOf(s.v),planData.date,s.hour)
+    const index=listings.findIndex(v=>v.id===s.id)
+    if(index<0)return popup('<p>This listing changed. Build a new plan to refresh availability.</p>')
+    if(s.v.info?.court||s.v.info?.packages?.length)return mobileSchedule(index,planData.date,s.hour)
     mobileChange(
       "book",
       s.id,
       planData.date,
       s.hour,
       s.price,
-      listings.indexOf(s.v),
+      index,
     );
   }
   function choose(i) {
@@ -913,6 +864,7 @@ const hub = (() => {
         mobileApi("?view=directory"),
       ]);
       if (key !== generation || !marker.isConnected || !dlg.open) return;
+      listings=directory
       const route = routes[chosen] || [],
         old = route[i];
       slots = data

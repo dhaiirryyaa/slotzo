@@ -28,8 +28,11 @@ const sports = [
   ];
 sports.push("Pickleball", "Paintball", "Box Cricket");
 const storageKey="slotzo:"+window.player.account;
-const db = JSON.parse(localStorage[storageKey] || "null") || {theme:0};
-const save = () => (localStorage[storageKey] = JSON.stringify(db)),
+const db = (()=>{
+  try {const data=JSON.parse(localStorage.getItem(storageKey));if(data&&typeof data==="object"&&!Array.isArray(data))return data}catch{}
+  return {theme:0}
+})();
+const save = () => {try{localStorage.setItem(storageKey,JSON.stringify(db))}catch{}},
   safe = (s) =>
     String(s)
       .replaceAll("&", "&amp;")
@@ -62,12 +65,5 @@ function toggle(key, i) {
     : [...db[key], i];
   save();
 }
-const categories = [
-  "Movies",
-  "Hotels & Stays",
-  "Events",
-  "Dining",
-  "Activities",
-  "Getaways",
-];
+const categories = ["Activities","This weekend","Today","Indoor","Outdoor","Packages"];
 mobileTab(ownerLogin?3:hub.initial())

@@ -1,3 +1,4 @@
+import {horizon} from '../lib/horizon.js'
 import {dispatch} from '../lib/route.js'
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
@@ -18,6 +19,10 @@ await q("insert into slotzo_private.venues(id,owner,name,sport,area,address,pric
 const free=async()=>(await availability(q,{venue,day}))[1].map(x=>x.hour)
 assert.equal((await free()).length,15)
 assert.equal((await deskRows(q,venue,day,[])).length,15)
+const snapshot=async()=> (await horizon(q,owner)).get(venue)
+const before=await snapshot()
+assert.ok(before.next&&before.weekend)
+assert.equal((await horizon(q,user.account)).size,0)
 let link,refunds=0
 const gateway=async(path,body,direct,key)=>{
  if(!path)return link={...body,id:'plink_'+body.description.split(' ').at(-2).split(':')[0],short_url:'https://rzp.io/test'}
@@ -48,6 +53,7 @@ assert.equal((await pay(9,1))[0],409)
 assert.equal((await pay(9))[0],200)
 await send();assert.equal(sends,0)
 assert(!(await free()).includes(9))
+assert.equal((await snapshot()).available,before.available-1)
 assert.equal((await pay(9))[0],409)
 assert.equal((await q('select * from slotzo_private.calendar')).length,0)
 assert.equal((await verify()).status,'confirmed')
@@ -64,6 +70,7 @@ await calendar(q,{account:owner},'POST',{venue,day,hour:10,action:'release'})
 assert.equal((await verify()).status,'refunded')
 assert.equal((await verify()).status,'refunded')
 assert.equal(refunds,1)
+assert.equal((await snapshot()).available,before.available-2)
 await send();assert.equal(sends,1)
 assert.equal((await q('select * from slotzo_private.calendar where player is not null')).length,1)
 console.log('Simulation',bps/100+'%',{venue:500-bps/20,commission:bps/20,refund:500,sends,refunds})

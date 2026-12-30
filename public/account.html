@@ -5,13 +5,13 @@
 <link rel="stylesheet" href="/style.css">
 <main class="wrap" style="max-width:620px">
 <h1>Delete your SlotZo account</h1>
-<p>Request permanent removal of your sign-in account, sessions and demo bookings. Requests need manual review. Nothing is deleted immediately. Clear the app’s storage and browser site data separately to remove local preferences and saved venues.</p>
+<p>Request permanent removal of your sign-in account, sessions and booking data. Requests need manual review. Nothing is deleted immediately. Clear the app’s storage and browser site data separately to remove local preferences and saved venues.</p>
 <p id="status" role="status">Checking your sign-in…</p>
 <form hidden id="request">
 <label>Type DELETE to request removal<input required pattern="DELETE" autocomplete="off"></label>
 <button class="cta">Request account deletion</button>
 </form>
-<p><a href="/">Open SlotZo</a></p>
+<p><a href="/?login=1">Sign in to SlotZo</a> · <a href="/privacy.html">Privacy policy</a></p>
 </main>
 <script>
 const form=document.querySelector('form'), message=document.querySelector('#status')

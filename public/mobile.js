@@ -25,7 +25,7 @@ function activatePartner(){
 function partnerAccount(){
  popup('<h2>Partner account</h2><p>@'+safe(player.username)+'</p>'+
    (androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+
-   btn('Sign out','signOut(this)','cta')+'<p><a href="/account.html">Request account deletion</a></p>')
+   btn('Get support','hub.support()')+btn('Notifications','hub.news()')+btn('Sign out','signOut(this)','cta')+'<p><a href="/privacy.html">Privacy policy</a> · <a href="/account.html">Request account deletion</a></p>')
 }
 window.addEventListener('storage',event=>{
  if(event.key==='slotzo:partner-change'&&event.newValue===window.player?.account&&!window.player.partner)location.reload()
@@ -94,8 +94,12 @@ function resetListings(){
  hub.invalidate()
 }
 function mobileTab(i){
- const restored=sessionStorage.getItem('resumeTab'+location.pathname+location.search)
- sessionStorage.removeItem('resumeTab'+location.pathname+location.search)
+ let restored
+ try{
+   const name='resumeTab'+location.pathname+location.search
+   restored=sessionStorage.getItem(name)
+   sessionStorage.removeItem(name)
+ }catch{}
  if(restored&&/^[0-9]$/.test(restored))i=Number(restored)
  if(!tabsForApp.includes(i)&&!(i===2||(!ownerLogin&&i===4)))i=tabsForApp[0]
  if(player.guest&&i!==0){location.assign('/?login=1');return}
@@ -115,7 +119,7 @@ function mobileTab(i){
  if(i===0)mobileHome()
  if(i===1||i===3)mobileDirectory(i===3)
  if(i===2)mobileBookings(ownerLogin)
- if(i===4)root.innerHTML='<h2>Account settings</h2>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/account.html">Request account deletion</a>'
+ if(i===4)root.innerHTML='<h2>Account settings</h2>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/privacy.html">Privacy policy</a> · <a href="/account.html">Request account deletion</a>'
  if(i===4)root.insertAdjacentHTML('afterbegin',partnerLink()+(ownerLogin?'':hub.profile()))
  if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">'+rally+'</div>')
  if(i===4&&!ownerLogin)playerDetails.mount()
@@ -253,7 +257,7 @@ function partnerAnalytics(){
    '<p>All your listings</p><div id="stream">'+rally+'</div>'
  watchMobile('analytics',rows=>{
    if(!rows.length)return '<p>No listings yet.</p>'
-   const metrics={bookings:'Reservations',upcoming:'Upcoming bookings',available:'Open future slots',cancelled:'Cancellations',collected:'Verified online payments'}
+   const metrics={bookings:'Reservations',upcoming:'Upcoming bookings',available:'Open slots · 7 days',cancelled:'Cancellations',collected:'Verified online payments'}
    const numbers=Object.keys(metrics)
    const total=Object.fromEntries(numbers.map(k=>[k,rows.reduce((sum,r)=>sum+Number(r[k]),0)]))
    const format=(k,v)=>(k==='collected'?'₹':'')+Number(v).toLocaleString('en-IN')
@@ -270,10 +274,16 @@ function watchMobile(path,draw){
  async function update(){
   if(key!==generation)return
   if(!document.hidden)try{
-   const data=await (path==='analytics'?analyticsData.get():mobileApi((player.guest?'?view=availability&':'?view=calendar&')+path))
-   const attempts=path==='mode=mine'?await mobileApi('?view=checkouts'):[]
-   if(key===generation)root.querySelector('#stream').innerHTML=checkoutCards(attempts)+draw(data)||'<p>Nothing scheduled yet.</p>'
-  }catch(e){if(key===generation)root.querySelector('#stream').textContent=e.message}
+   const [data,attempts]=await Promise.all([
+     path==='analytics'?analyticsData.get():mobileApi('?view=calendar&'+path),
+     path==='mode=mine'?mobileApi('?view=checkouts'):[]
+   ])
+   if(key===generation){
+     const stream=root.querySelector('#stream')
+     if(!stream)return
+     stream.innerHTML=checkoutCards(attempts)+(attempts.length&&!data.length?'':draw(data))
+   }
+  }catch(e){if(key===generation&&root.querySelector('#stream'))root.querySelector('#stream').textContent=e.message}
   if(key===generation)refreshTimer=setTimeout(update,5000)
  }
  update()
@@ -327,10 +337,10 @@ async function checkout(action,venue,date,hour){
 }
 function checkoutCards(items){
  return items.map(x=>{
-   const label={pending:'Awaiting payment',refunding:'Refund in progress',refunded:'Refund processed',failed:'Refund needs support'}[x.status]
-   const check=btn(x.status==='pending'?'Continue or check payment':'Check refund',"instantPay({action:'check',id:'"+x.id+"'})",'chip active')
+   const label={pending:x.expired?'Hold expired · Check payment status':'Awaiting payment',refunding:'Refund in progress',refunded:'Refund processed',failed:'Refund needs support'}[x.status]
+   const check=btn(x.status==='pending'?(x.expired?'Check payment':'Continue or check payment'):'Check refund',"instantPay({action:'check',id:'"+x.id+"'})",'chip active')
    const close=btn('Cancel checkout',"instantPay({action:'abandon',id:'"+x.id+"'})")
-   return '<article class="panel"><small>'+label+' · No confirmed slot</small><h3>'+safe([x.name,x.selection].filter(Boolean).join(' · '))+'</h3><p>'+x.day+' · '+x.hour+':00 IST · ₹'+x.amount+'</p><small>'+safe(x.id)+'</small><div class="actions">'+(x.status==='pending'?check+close:x.status==='refunding'?check:'')+'</div></article>'
+   return '<article class="panel"><small>'+label+' · No confirmed slot</small><h3>'+safe([x.name,x.selection].filter(Boolean).join(' · '))+'</h3><p>'+x.day+' · '+x.hour+':00 IST · ₹'+x.amount+'</p><small>'+safe(x.id)+'</small><div class="actions">'+(x.status==='pending'?check+(x.expired?'':close):x.status==='refunding'?check:x.status==='failed'?btn('Get support','hub.support()'):'')+'</div></article>'
  }).join('')
 }
 async function instantPay(body){
@@ -338,19 +348,19 @@ async function instantPay(body){
  popup('<h2>Checking payment…</h2>')
  try{
    const r=await mobileApi('?view=payment',body)
-   if(key!==generation)return
+   if(key!==generation||!dlg.open)return
    const id=r.id||body.id
    const messages={confirmed:'Payment verified. Your booking is confirmed.',closed:'Checkout closed. No slot was booked.',refunding:'Slot unavailable. Your full refund has been initiated.',refunded:'Slot unavailable. Razorpay processed your full refund.',failed:'Refund needs attention. Contact support with checkout ID '+id}
    if(messages[r.status])popup('<h2>'+safe(messages[r.status])+'</h2>'+btn('View bookings','dlg.close()'))
    else{
      const url=new URL(r.url)
      if(url.protocol!=='https:'||!['rzp.io','rzp.in','razorpay.com'].includes(url.host))throw Error('Unexpected checkout address.')
-     popup('<h2>Complete payment</h2><p>Return here after paying to verify your slot.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a>'+btn('Check payment',"instantPay({action:'check',id:'"+id+"'})"))
+     popup('<h2>Complete payment</h2><p>Return here after paying to verify your slot. If the app closes, open Bookings to check your payment.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a>'+btn('Check payment',"instantPay({action:'check',id:'"+id+"'})"))
    }
    hub.invalidate();analyticsData.clear()
    mobileTab(2)
  }catch(e){
-   if(key===generation)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
+   if(key===generation&&dlg.open)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
  }
 }
 function sameCourts(v){
@@ -376,8 +386,8 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
    const cards=courts.filter(c=>open.some(r=>r.venue===c.id&&r.hour===selected))
    options=cards.flatMap(c=>(c.info?.packages?.length?c.info.packages:[{price:c.price}]).map(p=>({c,p})))
    const pos=stream.querySelector('.timeRail')?.scrollLeft
-   stream.innerHTML='<div class="slotHead"><h3>Start time</h3><small>60 min · IST</small></div>'+
-    (times.length?'<div class="timeRail">'+times.map(h=>'<button data-hour="'+h+'" aria-pressed="'+(selected===h)+'">'+clock(h)+'</button>').join('')+'</div>':'<p>No open slots. Choose another date or contact the venue.</p>')+
+   stream.innerHTML='<div class="slotHead"><h3>Start time</h3><small>60 min · IST</small></div><p>Online booking closes 16 minutes before play.</p>'+
+    (times.length?'<div class="timeRail">'+times.map(h=>'<button data-hour="'+h+'" aria-pressed="'+(selected===h)+'">'+clock(h)+'</button>').join('')+'</div>':'<p>No bookable slots. Choose another date or contact the venue.</p>')+
     (options.length?'<h3>'+(options.some(o=>o.p.name)?'Choose a package':'Choose a court')+'</h3><div class="slotCards">'+options.map(({c,p},i)=>
      '<button data-option="'+i+'" aria-pressed="'+(choice===c.id+(p.name||''))+'"><span>▥</span><strong>'+safe(p.name||c.info?.court||c.sport)+'</strong><small>'+safe([p.name&&c.info?.court,clock(selected)+' – '+clock(selected+1)].filter(Boolean).join(' · '))+'</small><b>₹'+p.price+'</b></button>').join('')+'</div>':times.length?'<p>That time is no longer available. Choose another start time.</p>':'')
    const rail=stream.querySelector('.timeRail')
@@ -398,7 +408,7 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
      const data=await mobileApi('?view=availability&venue='+v.id+'&day='+date+(v.court_group?'&group=1':''))
      if(key!==generation||!stream.isConnected)return
      rows=data.map(r=>({...r,venue:r.venue||v.id}))
-     const signature=JSON.stringify([rows,day(),new Date().getUTCHours(),new Date().getUTCMinutes()>=30])
+     const signature=JSON.stringify(rows)
      if(signature!==previous){
        previous=signature
        if(preferred)choice=v.id+preferred

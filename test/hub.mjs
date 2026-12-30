@@ -96,4 +96,14 @@ assert.equal((await post(a, offer))[0], 200);
 assert.equal((await get(b)).promos.length, 1);
 assert.equal((await get(b)).stats, undefined);
 assert.equal((await get(a)).campaigns.length, 1);
+await post(b,{action:'support',reason:'Booking help'})
+const reports=(await get(a)).reports
+const ticket=reports.find(r=>r.reason.includes('Booking help'))
+assert.equal((await get(b)).payments,undefined)
+assert.equal((await get(b)).deletions,undefined)
+const reply={action:'resolve',id:ticket.id,reply:'Test response'}
+assert.equal((await post(c,reply))[0],400)
+assert.equal((await post(a,reply))[0],200)
+assert.equal((await post(a,reply))[0],400)
+assert.equal((await get(b)).notices.filter(n=>n.message.includes('Test response')).length,1)
 await db.close();

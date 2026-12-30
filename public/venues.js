@@ -185,7 +185,7 @@ function chooseHours(field){
  const dates=['Mon–Sun','Mon–Fri','Sat–Sun','Mon','Tue','Wed','Thu','Fri','Sat','Sun','Specific date']
  const dated=/^\d{4}-\d{2}-\d{2}$/.test(period)
  dialog.innerHTML=`<form><h2>Opening hours</h2>
- <p>Bengaluru time (IST) · Listing only</p>
+ <p>Bengaluru time (IST) · Full hours open automatically.</p>
  <label>Days<select name="period">${dates.map(d=>'<option>'+d+'</option>').join('')}</select></label>
  <label hidden>Date<input name="date" type="date"></label>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -209,8 +209,8 @@ function chooseHours(field){
  dialog.onclose=()=>dialog.remove()
  form.onsubmit=e=>{
   e.preventDefault()
-  if(f.opens.value>=f.closes.value){
-   form.querySelector('[role=alert]').textContent='Select a closing time after opening.'
+  if(Math.ceil(+f.opens.value.slice(0,2)+Number(f.opens.value.slice(3))/60)>=Number(f.closes.value.slice(0,2))){
+   form.querySelector('[role=alert]').textContent='Include at least one full slot starting on the hour.'
    return
   }
   field.value=(f.date.required?f.date.value:f.period.value)+' · '+f.opens.value+' – '+f.closes.value

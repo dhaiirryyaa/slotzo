@@ -1,3 +1,4 @@
+import {initInstant} from '../lib/instant.js'
 import {isPartner,partnerStats} from '../lib/partner.js'
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
@@ -39,6 +40,7 @@ assert.equal((await save(a,{...live,photos:Array(7).fill(ids[0])}))[0],400)
 await save(a,{...live,photos:[ids[1]]})
 assert.equal(await readPhoto(query,null,id,ids[0]),null)
 await initCalendar(query)
+await initInstant(query)
 const slot={venue:id,day:new Date(Date.now()+86400000*2).toISOString().slice(0,10),hour:11,price:500}
 const call=(account,action,extra={})=>calendar(query,{account,username:'player'},action?'POST':'GET',{...slot,action,...extra})
 const c=randomUUID()
