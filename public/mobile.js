@@ -363,6 +363,21 @@ async function instantPay(body){
    if(key===generation&&dlg.open)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
  }
 }
+async function showHighlights(v,target){
+ try{
+   const {offers=[],media=[]}=await mobileApi('?view=highlights&venue='+encodeURIComponent(v.id))
+   if(!target.isConnected)return
+   const announcements=offers.map(o=>'<article class="panel"><small>'+safe(o.kind)+' · Through '+safe(o.ends)+'</small><h3>'+safe(o.title)+'</h3><p>'+safe(o.details)+'</p>'+
+     (o.percent?'<strong>'+o.percent+'% off at venue'+(o.code?' · '+safe(o.code):'')+'</strong><p>Ask the venue about redemption before paying. Online prices stay the same.</p>':'')+'</article>').join('')
+   const links=media.map(m=>{
+     const url=new URL(m.url)
+     if(url.protocol!=='https:')return ''
+     const caption=safe(m.title)+' · '+safe(m.kind)+' · '+safe(url.hostname)
+     return androidShell?'<p>'+caption+'</p><input aria-label="Copy media link" readonly onclick="this.select()" value="'+safe(url.href)+'">':'<a class="chip wideBtn" href="'+safe(url.href)+'" target="_blank" rel="noopener noreferrer">'+caption+' ↗</a>'
+   }).join('')
+   target.innerHTML=announcements+(links?'<details><summary>Venue highlights ('+media.length+')</summary>'+(androidShell?'<p>Tap a link to copy it into your browser.</p>':'')+links+'</details>':'')
+ }catch{ /* Optional media must never interrupt slot selection. */ }
+}
 function sameCourts(v){
  return v.court_group?listings.filter(x=>x.court_group===v.court_group):[v]
 }
@@ -372,8 +387,9 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
  if(mobileIndex===3)return ownerDesk(index,date)
  if(!player.guest)hub.visit(v.id)
  const courts=sameCourts(v)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+'<section class="slotPicker"><small>'+safe(v.sport)+'</small><h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.hours)+'</p><div class="slotHead"><h3>Select slots</h3><input aria-label="Date (IST)" type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></div>'+bookingWeek(index,date)+'<div id="stream">'+rally+'</div><details><summary>Venue information</summary>'+venueGallery(v,index)+hub.details(v)+venueContact(v)+'</details></section>'
+ root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+'<section class="slotPicker"><small>'+safe(v.sport)+'</small><h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.hours)+'</p><div class="slotHead"><h3>Select slots</h3><input aria-label="Date (IST)" type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></div>'+bookingWeek(index,date)+'<div id="stream">'+rally+'</div><div id="venueHighlights"></div><details><summary>Venue information</summary>'+venueGallery(v,index)+hub.details(v)+venueContact(v)+'</details></section>'
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
+ showHighlights(v,root.querySelector('#venueHighlights'))
  const stream=root.querySelector('#stream')
  const key=++generation
  clearTimeout(refreshTimer)

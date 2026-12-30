@@ -1,6 +1,6 @@
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
-import {initArena,arena} from '../lib/arena.js'
+import {initArena,arena,venueHighlights} from '../lib/arena.js'
 let arenaReady
 let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
@@ -21,15 +21,21 @@ export default async function handler(req,res){
     if(playerApp(req)&&ownerOperation(req))return res.status(403).json({error:'Venue management is available on the website.'})
     const directory=req.method==='GET'&&req.query.view==='directory'
     const availability=req.method==='GET'&&req.query.view==='availability'
-    const user=directory||availability?null:await session(req)
+    const highlights=req.method==='GET'&&req.query.view==='highlights'
+    const user=directory||availability||highlights?null:await session(req)
     const owner=user?.account
     const photo=req.method==='GET'&&req.query.view==='photo'
-    if(!directory&&!photo&&!availability&&!owner)return res.status(401).json({})
+    if(!directory&&!photo&&!availability&&!highlights&&!owner)return res.status(401).json({})
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:enabled()?'live':null})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
+    if(highlights){
+      await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
+      const [status,result]=await venueHighlights(query,req.query.venue)
+      return res.status(status).json(result)
+    }
     if(!directory&&!photo)await (calendarReady??=initCalendar(query).then(()=>initInstant(query)).catch(err=>{calendarReady=null;throw err}))
     if(availability){
       const [code,result]=await openHours(query,req.query)

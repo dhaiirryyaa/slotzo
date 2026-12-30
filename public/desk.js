@@ -266,7 +266,7 @@ function ownerDesk(index, date) {
       const todayIso = day();
       arenaPanel.innerHTML = `
         <h3>Offers, events &amp; coupon codes</h3>
-        <p class="deskMuted">Publish date-ranged offers, tournaments or events (IST). Pause anytime without deleting.</p>
+        <p class="deskMuted">Publish date-ranged offers, tournaments or events (IST). Offers are redeemed at the venue. Online prices stay the same.</p>
         <form id="offerForm" class="deskArenaForm">
           <div class="pair">
             <label>Type<select name="kind"><option>Offer</option><option>Tournament</option><option>Event</option></select></label>
@@ -319,7 +319,7 @@ function ownerDesk(index, date) {
     } else if (view === "media") {
       arenaPanel.innerHTML = `
         <h3>Media library</h3>
-        <p class="deskMuted">Publish HTTPS image or MP4 video links for this venue gallery (up to 100 items).</p>
+        <p class="deskMuted">Publish HTTPS image or MP4 video links under Venue highlights (up to 100 items).</p>
         <form id="mediaForm" class="deskArenaForm">
           <div class="pair">
             <label>Type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>

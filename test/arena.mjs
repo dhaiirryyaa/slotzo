@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {initVenues} from '../lib/venues.js'
 import {initCalendar} from '../lib/calendar.js'
-import {initArena,arena} from '../lib/arena.js'
+import {initArena,arena,venueHighlights} from '../lib/arena.js'
 import {ownerOperation} from '../lib/security.js'
 const db=new PGlite()
 const q=async(sql,args)=>(await db.query(sql,args)).rows
@@ -32,4 +32,13 @@ await post(a,{action:'addMedia',title:'Court',url:'https://example.org/court.jpg
 assert.equal((await get(a)).offers.length,1)
 assert.equal((await get(a)).media.length,1)
 assert.equal((await get(b)).media.length,0)
+const highlights=async()=> (await venueHighlights(q,a))[1]
+await q("update slotzo_private.venue_offers set start_date=current_date-1,end_date=current_date+1")
+assert.equal((await highlights()).offers.length,1)
+assert.equal((await highlights()).media.length,1)
+assert.equal((await highlights()).archived,undefined)
+await q("update slotzo_private.venue_offers set active=false")
+assert.equal((await highlights()).offers.length,0)
+await q("update slotzo_private.venues set published=false")
+assert.equal((await highlights()).media.length,0)
 await db.close()
