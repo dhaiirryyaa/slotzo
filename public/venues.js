@@ -102,8 +102,8 @@ function listingCards(term){
   <b>₹${v.price} / hour</b><div class="actions">${ownerMode?'<button class="cta" onclick="editVenue('+i+')">Manage listing</button>':'<a class="chip active" href="tel:+91'+v.phone+'">Call +91 '+v.phone+'</a>'}</div></article>`
  }).join('')||'<p>'+(term?'No matches.':ownerMode?'Create your first listing to get started.':'No venues published yet.')+'</p>'
 }
-function editVenue(index,adminEdit=false,clone=false){
- const source=listings[index]||{}
+function editVenue(index,adminEdit=false,clone=false,listing=null){
+ const source=listing||listings[index]||{}
  const venue=clone?{...source,id:undefined,photos:[],published:false,info:{...source.info,court:''}}:source
  function field(key,label,extra=''){
   return `<label>${label}<input name="${key}" required maxlength="120" value="${escapeText(venue[key])}" ${extra}></label>`

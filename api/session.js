@@ -15,7 +15,7 @@ async function accountInfo(player,app=false){
   await venueReady
   const [,owned]=await venues(query,player.account,'GET')
   if(app&&owned.length)return {ownerOnly:true,googleClientId:process.env.GOOGLE_CLIENT_ID}
-  return {...player,partner:owned.length>0,owned}
+  return {...player,platformAdmin:!app&&player.account===process.env.SLOTZO_ADMIN_ID,partner:owned.length>0,owned}
 }
 const googleClient=new OAuth2Client()
 export default async function handler(req,res){

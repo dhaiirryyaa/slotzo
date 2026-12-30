@@ -25,6 +25,7 @@ function activatePartner(){
 function partnerAccount(){
  popup('<h2>Partner account</h2><p>@'+safe(player.username)+'</p>'+
    (androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+
+   (player.platformAdmin?btn('Platform admin','hub.openAdmin()','chip active'):'')+
    btn('Get support','hub.support()')+btn('Notifications','hub.news()')+btn('Sign out','signOut(this)','cta')+'<p><a href="/privacy.html">Privacy policy</a> · <a href="/account.html">Request account deletion</a></p>')
 }
 window.addEventListener('storage',event=>{

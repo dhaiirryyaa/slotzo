@@ -198,7 +198,7 @@ const hub = (() => {
       btn("Saved venues", "mobileSaved=true;mobileTab(0)") +
       btn("Reservations", "mobileTab(2)") +
       btn("Get support", "hub.support()") +
-      (state.reports ? btn("Admin", "hub.reports()") : "") +
+      (player.platformAdmin ? btn("Platform admin", "hub.openAdmin()") : "") +
       "</div>"
     );
   }
@@ -243,17 +243,38 @@ const hub = (() => {
         alert(e.message);
       }
   }
+  // Keep the public directory separate from the partner's own listing indices.
+  let adminListings=[]
+  async function openAdmin(){
+    if(!player.platformAdmin)return
+    popup('<h2>Platform admin</h2><p role="status">Checking access…</p>')
+    const marker=dlg.querySelector('[role=status]')
+    try{
+      const [rows]=await Promise.all([mobileApi('?view=directory'),read()])
+      if(!marker.isConnected||!dlg.open)return
+      if(!state.reports)throw Error('Admin access unavailable. Refresh and sign in again.')
+      adminListings=rows
+      reports()
+    }catch(e){if(marker.isConnected)marker.textContent=e.message}
+  }
+  function editAdminListing(i){
+    dlg.close()
+    ++generation
+    clearTimeout(refreshTimer)
+    editVenue(i,true,false,adminListings[i])
+  }
   async function manage(action, i, form) {
     if (!form && !confirm("Confirm this change?")) return;
     try {
       const data = form
         ? Object.fromEntries(new FormData(form))
-        : { id: (action === "unpublish" ? listings : state.campaigns)[i].id };
+        : { id: (action === "unpublish" ? adminListings : state.campaigns)[i].id };
       await api({ action, ...data });
       invalidate();
       await read();
       directoryData.clear();
-      listings = await directoryData.get();
+      ownerData.clear();
+      adminListings = await directoryData.get();
       reports();
     } catch (e) {
       alert(e.message);
@@ -287,12 +308,12 @@ const hub = (() => {
         state.metrics.map((m) => safe(m.event) + " · " + m.hits).join("<br>") +
         "</p><h3>Listings</h3>" +
         btn("New venue", "dlg.close();editVenue()") +
-        listings
+        adminListings
           .map(
             (v, i) =>
               btn(
                 "Edit " + safe(v.name),
-                "dlg.close();editVenue(" + i + ",true)",
+                "hub.editAdminListing(" + i + ")",
               ) +
               btn(
                 "Unpublish " + safe(v.name),
@@ -301,7 +322,7 @@ const hub = (() => {
           )
           .join("") +
         '<h3>Schedule a venue offer</h3><form onsubmit="event.preventDefault();hub.manage(\'promo\',0,this)"><label>Venue<select required name="venue">' +
-        listings
+        adminListings
           .map(
             (v) => '<option value="' + v.id + '">' + safe(v.name) + "</option>",
           )
@@ -1372,7 +1393,8 @@ const hub = (() => {
     area,
     title,
     news,
-    reports,
+    openAdmin,
+    editAdminListing,
     resolve,
     filter,
     allSports,
