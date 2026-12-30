@@ -14,8 +14,8 @@ function ownerDesk(index, date) {
     busy = false;
   root.innerHTML = `<div class="desk">
  <div class="deskBar"><button class="chip" id="deskBack">← My listings</button><button class="chip" id="deskEdit">Edit pricing & photos</button></div>
- <section class="deskHero"><small>VENUE CALENDAR · IST</small><h2>${safe(venue.name)}</h2>
- <span>${safe(venue.sport)} · ₹${venue.price} / hour · ${safe(venue.hours)}</span>
+ <section class="deskHero"><small>VENUE CALENDAR · IST</small><h2>${safe([venue.name,venue.info?.court].filter(Boolean).join(" · "))}</h2>
+ <span>${safe(venue.sport)} · ${venue.info?.packages?.length?"From ":""}₹${venue.price} / hour · ${safe(venue.hours)}</span>
  <div id="deskStats"></div></section>
  <div class="deskDate"><button class="chip" id="deskToday">Today</button><button class="chip" id="deskTomorrow">Tomorrow</button><input aria-label="Calendar date" type="date" min="${day(-365)}" max="${day(365)}" value="${date}"></div>
  <div class="deskLayout"><section class="deskEditor"><h3>Manage hours</h3>
@@ -23,7 +23,7 @@ function ownerDesk(index, date) {
    first === undefined
      ? "<p>No future hours left on this date. Choose a later day.</p>"
      : `
- <label>Action<select id="deskMode"><option value="range">Open for reservations</option><option>Walk-in</option><option>Maintenance</option><option>Private event</option></select></label>
+ <label>Action<select id="deskMode"><option value="range">Open for reservations</option><option value="Walk-in">Block · booked offline</option><option>Maintenance</option><option>Private event</option></select></label>
  <div class="pair"><label>From<select id="deskStart"></select></label><label>Until<select id="deskEnd"></select></label></div>
  <button class="cta" id="deskApply">Open slots</button><p id="deskHint"></p>`
  }

@@ -28,6 +28,16 @@ export default async function handler(req,res){
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
     if(!directory&&!photo)await (calendarReady??=initCalendar(query).catch(err=>{calendarReady=null;throw err}))
+    if(availability&&req.query.group==='1'){
+      const {venue,day}=req.query
+      if(!/^[a-f0-9-]{36}$/.test(venue)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return res.status(400).json({})
+      return res.json(await query(`SELECT c.venue,c.hour FROM slotzo_private.venues a
+        JOIN slotzo_private.venues v ON v.owner=a.owner AND lower(trim(v.name))=lower(trim(a.name))
+          AND lower(trim(v.address))=lower(trim(a.address)) AND lower(trim(v.sport))=lower(trim(a.sport))
+        JOIN slotzo_private.calendar c ON c.venue=v.id AND c.day=$2
+        WHERE a.id=$1 AND a.published AND v.published AND a.info->>'court'<>'' AND v.info->>'court'<>''
+          AND c.player IS NULL AND c.block_reason IS NULL ORDER BY c.hour,c.venue`,[venue,day]))
+    }
     if(availability){
       const [status,data]=await calendar(query,{account:null},'GET',{venue:req.query.venue,day:req.query.day})
       return res.status(status).json(status===200?data.map(({hour,booked})=>({hour,booked})):data)
@@ -74,5 +84,8 @@ export default async function handler(req,res){
       ?req.method==='GET'?await calendar(query,user,'GET',{...req.query,view:req.query.mode}):await sql.begin(tx=>calendar((q,args=[])=>tx.unsafe(q,args),user,'POST',req.body||{}))
       :await venues(query,owner,req.method,req.body||{})
     res.status(status).json(data)
-  }catch{res.status(503).json({})}
+  }catch(err){
+    if(err.constraint_name==='unique_court_name')return res.status(409).json({error:'That court already exists here. Choose a different court name.'})
+    res.status(503).json({})
+  }
 }

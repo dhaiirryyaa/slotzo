@@ -1,7 +1,7 @@
 import {PGlite} from '@electric-sql/pglite'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {initVenues} from '../lib/venues.js'
+import {initVenues,venues} from '../lib/venues.js'
 import {initCalendar,calendar} from '../lib/calendar.js'
 import retired from '../api/bookings.js'
 
@@ -72,5 +72,21 @@ assert.equal((await manage(other,'release',10))[0],409)
 assert.equal((await manage(owner,'release',10))[0],200)
 assert.equal((await manage(player,'book',10))[0],200)
 assert.equal(await pending(owner),undefined)
+const arena={name:'Arena',address:'Road',area:'City',sport:'Paintball',published:true,phone:'1234567890',hours:'9-12',price:500,court:'Field 1',packages:[{name:'Basic',price:599},{name:'Pro',price:1199}]}
+const field=(await venues(query,owner,'POST',arena))[1].id
+const field2=(await venues(query,owner,'POST',{...arena,court:'Field 2'}))[1].id
+const directory=(await venues(query,null,'GET'))[1].filter(v=>v.name==='Arena')
+assert.equal(directory[0].price,599)
+assert.ok(directory[0].court_group&&directory[0].court_group===directory[1].court_group)
+const slot=(account,action,overrides={})=>calendar(query,{account,username:'Test'},'POST',{venue:field,day,hour:11,price:1199,action,court:'Field 1',packageName:'Pro',...overrides})
+assert.equal((await slot(owner,'open'))[0],200)
+for(const bad of [{price:599},{packageName:null},{court:'Field 2'}])assert.equal((await slot(player,'book',bad))[0],409)
+assert.equal((await slot(player,'book'))[1].amount,1199)
+assert.equal((await slot(other,'book',{packageName:'Basic',price:599}))[0],409)
+assert.equal((await slot(owner,'block',{endHour:12,reason:'Walk-in'}))[0],409)
+assert.equal((await slot(owner,'open',{venue:field2}))[0],200)
+assert.equal((await slot(other,'book',{venue:field2,court:'Field 2'}))[0],200)
+assert.equal((await slot(player,'cancel'))[0],200)
+assert.ok((await call(player,null,'history'))[1].some(r=>r.name==='Arena · Field 1 · Pro'))
 await db.close()
 retired({method:'POST'},{setHeader(){},status(n){assert.equal(n,410);return this},json(){}})

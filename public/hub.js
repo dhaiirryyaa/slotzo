@@ -885,6 +885,7 @@ const hub = (() => {
   }
   function reserve(i) {
     const s = routes[chosen][i];
+    if(s.v.info?.court||s.v.info?.packages?.length)return mobileSchedule(listings.indexOf(s.v),planData.date,s.hour)
     mobileChange(
       "book",
       s.id,

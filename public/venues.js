@@ -14,7 +14,7 @@ function layout(content){
 async function request(data){
  const response=await fetch('/api/venues'+(ownerMode||data?'':'?view=directory'),data?{method:'POST',headers:{'X-Slotzo':'1','Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(response.status===401)location.reload()
- if(!response.ok)throw Error(response.status===400?'Check all fields, including the 10-digit contact number.':'Unable to update listings. Please retry.')
+ if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||(response.status===400?'Check all fields, including the 10-digit contact number.':'Unable to update listings. Please retry.'))
  return response.json()
 }
 async function dashboard(){
@@ -102,8 +102,9 @@ function listingCards(term){
   <b>₹${v.price} / hour</b><div class="actions">${ownerMode?'<button class="cta" onclick="editVenue('+i+')">Manage listing</button>':'<a class="chip active" href="tel:+91'+v.phone+'">Call +91 '+v.phone+'</a>'}</div></article>`
  }).join('')||'<p>'+(term?'No matches.':ownerMode?'Create your first listing to get started.':'No venues published yet.')+'</p>'
 }
-function editVenue(index,adminEdit=false){
- const venue=listings[index]||{}
+function editVenue(index,adminEdit=false,clone=false){
+ const source=listings[index]||{}
+ const venue=clone?{...source,id:undefined,photos:[],published:false,info:{...source.info,court:''}}:source
  function field(key,label,extra=''){
   return `<label>${label}<input name="${key}" required maxlength="120" value="${escapeText(venue[key])}" ${extra}></label>`
  }
@@ -116,7 +117,12 @@ function editVenue(index,adminEdit=false){
  ${field('area','Neighbourhood')}${field('address','Street address')}
  <label>Setting<select name="setting">${['','Indoor','Outdoor','Both'].map(x=>'<option value="'+x+'" '+(venue.info?.setting===x?'selected':'')+'>'+(x||'Unspecified')+'</option>').join('')}</select></label>
  ${Object.entries({capacity:'Max players per slot',facilities:'Facilities',rules:'Venue rules',policy:'Cancellation and refund policy',lat:'Latitude',lng:'Longitude'}).map(([name,label])=>'<label>'+label+' (optional)<input name="'+name+'" maxlength="400" '+(name==='capacity'?'type="number" min="1" max="9999"':name==='lat'||name==='lng'?'type="number" step="any"':'')+' value="'+escapeText(venue.info?.[name])+'"></label>').join('')}
- ${field('price','Hourly price (₹)','type="number" min="1" max="100000"')}
+ <label>Court or arena name<input name="court" maxlength="120" ${clone?'required':''} placeholder="e.g. Premium Hybrid Court 1" value="${escapeText(venue.info?.court)}"></label>
+ <p>Use a distinct name for each court. Courts with the same venue name, address and sport appear together. Manage hours separately for each.</p>
+ <section id="baseRate">${field('price','Hourly price (₹)','type="number" min="1" max="100000"')}</section>
+ <section><h3>Package pricing</h3><p>Each package reserves the same one-hour slot. Include rounds and equipment in the name. Prices cover the entire booking.</p>
+ <div id="tiers"></div><button type="button" class="chip" id="addTier">+ Add package</button>
+ <button type="button" class="chip" id="paintTiers">Use paintball prices</button></section>
  ${field('hours','Opening hours (IST)','readonly aria-haspopup="dialog" placeholder="Choose days or date and times" style="cursor:pointer"')}
  ${field('phone','Public business number (+91)','type="tel" pattern="[0-9]{10}" placeholder="10 digits"')}
  <p role="alert"></p><div class="actions">
@@ -125,6 +131,25 @@ function editVenue(index,adminEdit=false){
  <button type="button" onclick="dashboard()">Cancel</button></div></form>`)
  scrollTo(0,0)
  const editor=root.querySelector('form')
+ const tiers=editor.querySelector('#tiers')
+ function rates(){
+   const n=tiers.children.length
+   editor.querySelector('#baseRate').hidden=editor.elements.price.disabled=n>0
+   editor.querySelector('#addTier').disabled=n>=12
+   editor.querySelector('#paintTiers').hidden=n>0||editor.elements.sport.value.toLowerCase()!=='paintball'
+ }
+ function addTier({name='',price=''}={}){
+   const row=document.createElement('div')
+   row.className='tierRow'
+   row.innerHTML='<label>Package & inclusions<input required maxlength="120" value="'+escapeText(name)+'"></label><label>Price ₹<input required type="number" min="1" max="100000" value="'+escapeText(price)+'"></label><button type="button" aria-label="Remove package">×</button>'
+   row.querySelector('button').onclick=()=>{row.remove();rates()}
+   tiers.append(row);rates()
+ }
+ editor.elements.sport.onchange=rates
+ editor.querySelector('#addTier').onclick=()=>addTier()
+ editor.querySelector('#paintTiers').onclick=()=>['Basic','Advanced','Combat','Pro'].forEach((title,i)=>addTier({name:title+' · '+(3+i*2)+' rounds · '+(50+i*50)+' paintballs',price:[599,749,999,1199][i]}))
+ venue.info?.packages?.forEach(addTier)
+ rates()
  const photos=photoEditor(editor,venue)
  const hours=editor.elements.hours
  hours.onclick=()=>chooseHours(hours)
@@ -139,7 +164,11 @@ function editVenue(index,adminEdit=false){
   data.id=venue.id
   if(adminEdit)data.adminEdit=true
   data.photos=photos
-  data.price=Number(data.price)
+  data.packages=Array.from(tiers.children,row=>{
+    const [name,price]=row.querySelectorAll('input')
+    return {name:name.value.trim(),price:Number(price.value)}
+  })
+  data.price=data.packages.length?Math.min(...data.packages.map(t=>t.price)):Number(data.price)
   data.published=event.submitter?.value==='publish'
   if(data.published&&!venue.published&&!confirm('Publish these details and your business phone number publicly?'))return
   editor.querySelectorAll('button').forEach(b=>b.disabled=true)
