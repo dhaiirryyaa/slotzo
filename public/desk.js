@@ -333,7 +333,7 @@ function ownerDesk(index, date) {
           ${arenaData.media.map((m) => `
             <article class="deskArenaItem">
               <div class="deskMediaRow">
-                ${m.kind === "image" ? "<img class='deskMediaThumb' src='" + safe(m.url) + "' alt=''>" : "<span class='deskMediaBadge'>VIDEO</span>"}
+                ${m.kind === "image" ? "<img class='deskMediaThumb' src='" + safe(m.url).replaceAll("'", "&#39;") + "' alt=''>" : "<span class='deskMediaBadge'>VIDEO</span>"}
                 <div>
                   <strong>${safe(m.title)}</strong>
                   <small>${safe(m.category)} · ${safe(m.kind)} · ${m.active ? "Visible" : "Hidden"}</small>
