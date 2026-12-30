@@ -879,3 +879,11 @@ sport-fact>span{font-size:clamp(10px,4.3cqi,16px)}
 .slotPicker summary{cursor:pointer;font-weight:700}
 .tierRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(78px,24%) 32px;align-items:center;gap:8px}
 .tierRow button{font-size:24px}
+
+.szToast{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:999px;background:#101829;color:#d9ffb3;font-size:13px;font-weight:750;box-shadow:0 10px 26px #0004;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.szToast.err{background:#4a1816;color:#ffd6d2}
+.szTicket{text-align:center;display:grid;gap:10px;justify-items:center}
+.szTicket small{font-size:11px;letter-spacing:.12em;color:var(--muted);font-weight:800}
+.szBarcode{padding:12px 16px;border-radius:14px;background:#fff;border:1px dashed #cbd5e1}
+.szTicket code{font-size:15px;font-weight:850;letter-spacing:.08em}
+.szPolicy{font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--muted)}

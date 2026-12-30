@@ -1,3 +1,30 @@
+
+window.slotzoToast=(msg,err=false)=>{
+  const old=document.querySelector(".szToast"); if(old)old.remove();
+  const t=document.createElement("div"); t.className="szToast"+(err?" err":"");
+  t.setAttribute("role","status"); t.textContent=msg; document.body.append(t);
+  setTimeout(()=>t.remove(),3800);
+};
+window.showCheckinPass=(name,date,hour,ref,amount,paid)=>{
+  const code=String(ref||"SLOTZO").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();
+  const bars=Array.from({length:28},(_,i)=>{
+    const h=i%3===0?44:34;
+    const w=((code.charCodeAt(i%code.length)+i*7)%3===0)?3:1.5;
+    return `<rect x="${8+i*7}" y="6" width="${w}" height="${h}" fill="#101829"/>`;
+  }).join("");
+  popup(`<div class="szTicket">
+    <small>SLOTZO CHECK-IN PASS</small>
+    <h2>${safe(name)}</h2>
+    <p>${safe(date)} · ${String(hour).padStart(2,"0")}:00 IST<br>₹${Number(amount||0).toLocaleString("en-IN")} · ${paid?"Paid online":"Pay at venue"}</p>
+    <div class="szBarcode"><svg viewBox="0 0 212 56" width="212" height="56" aria-label="Check-in barcode">${bars}</svg></div>
+    <code>REF #${safe(code.slice(0,10))}</code>
+    <small>Show this pass at the venue reception 15 minutes before play.</small>
+  </div>`);
+};
+function haversineKm(a,b,c,d){
+  const r=Math.PI/180,x=Math.sin(((c-a)*r)/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(((d-b)*r)/2)**2;
+  return Math.round(12742*Math.asin(Math.sqrt(x))*10)/10;
+}
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
 const playerPath=location.pathname==='/mobile.html'?'/mobile.html':'/'
@@ -169,7 +196,13 @@ async function mobileHome(){
   const data=directoryData.peek()||await directoryData.get()
   if(key!==generation)return
   listings=data
-  if(document.body.dataset.website&&!player.guest&&intent.has('login')){
+  if(!player.guest&&new URLSearchParams(location.search).has('verify')){
+    const vid=new URLSearchParams(location.search).get('verify');
+    const cleaned=new URL(location.href); cleaned.searchParams.delete('verify');
+    history.replaceState(null,'',cleaned);
+    if(/^[a-f0-9-]{36}$/.test(vid||""))setTimeout(()=>instantPay({action:'check',id:vid}),150);
+  }
+    if(document.body.dataset.website&&!player.guest&&intent.has('login')){
     history.replaceState(null,'','/')
     const id=intent.get('venue'), date=intent.get('date'), hour=Number(intent.get('hour'))
     intent.delete('login')
@@ -212,9 +245,9 @@ function mobileFeed(){
   if(v.court_group&&seen.has(v.court_group))return ''
   seen.add(v.court_group)
   const group=sameCourts(v)
-  return `<article class="card courtCard">${venueGallery(v,i,true)}<span class="sportBadge">${safe(v.sport)}</span><button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}</p><p>${icon('clock')}${safe(v.hours)}</p><small class="slotNote">${hub.next(v)}</small><div class="row"><span>${group.length>1||v.info?.packages?.length?'From ':''}₹${Math.min(...group.map(c=>c.price))} <small>/ hour</small></span><small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
+  return `<article class="card courtCard">${venueGallery(v,i,true)}<span class="sportBadge">${safe(v.sport)}</span><button class="venueInfo" onclick="mobileSchedule(${i})"><div class="info"><h3>${safe(v.name)}</h3><p>${icon('map-pin')}${safe(v.area)}${window.slotzoGps&&v.info?.lat&&v.info?.lng?` · <b>${haversineKm(window.slotzoGps.lat,window.slotzoGps.lng,Number(v.info.lat),Number(v.info.lng))} km</b>`:''}</p><p>${icon('clock')}${safe(v.hours)}</p><small class="slotNote">${hub.next(v)}</small><div class="row"><span>${group.length>1||v.info?.packages?.length?'From ':''}₹${Math.min(...group.map(c=>c.price))} <small>/ hour</small></span><small class="pill">View slots →</small></div></div></button><button class="heart ${liked?'saved':''}" aria-label="Save venue" aria-pressed="${liked}" onclick="saveListed(${i})">${icon('heart')}</button></article>`
  }).join('')
- root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more'))+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+(player.guest?'':btn('Change area','hub.settings()'))+'</div>')+'</div>'
+ root.querySelector('#feed').innerHTML=row(mobileSaved?'Saved venues':hub.title(),`<span style="display:flex;gap:6px;align-items:center">${btn(window.slotzoGps?icon('navigation')+' Near':icon('locate-fixed')+' Near me','useNearMe()','more')}${btn(mobileSaved?'Show all':icon('heart')+' Saved','mobileSaved=!mobileSaved;mobileFeed()','more')}</span>`)+'<div class="grid">'+(items||'<div class="panel emptyList">'+icon('search')+'<h3>'+(mobileSaved?'No saved matches':'No venues found')+'</h3><p>Try a different sport or change your area.</p>'+btn('Clear filters',"hub.filter('')",'chip active')+(player.guest?'':btn('Change area','hub.settings()'))+'</div>')+'</div>'
  hub.extras(term,mobileSaved)
  paint()
 }
@@ -309,7 +342,7 @@ async function mobileBookings(owner){
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
-  let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)
+  let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)+(b.reference?btn('Check-in pass',`showCheckinPass(${JSON.stringify(b.name)},${JSON.stringify(b.day)},${b.hour},${JSON.stringify(b.reference)},${b.amount},${Boolean(b.paid)})`,'chip'):'')
   if(!owner&&!b.paid){
    if(mode==="live")controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay',`checkout('pay',${args})`,'cta')
    else controls+='<p>Payment due · Arrange payment with the venue.</p>'
@@ -449,9 +482,13 @@ async function mobileChange(action,venue,date,hour,price,index,packageName=null)
    popup('<small>REVIEW & PAY</small><h2>'+safe([v.name,court,packageName].filter(Boolean).join(' · '))+'</h2>'+
     '<p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p>'+
     '<div class="venueDue"><strong>Razorpay · ₹'+price+'</strong></div><p>Your slot is confirmed after payment verification. If your payment succeeds but the slot cannot be confirmed, we’ll request a full refund.</p>'+
-    (v?.info?.policy?'<p>Cancellation · '+safe(v.info.policy)+'</p>':'')+
+    (v?.info?.policy?'<p class="szPolicy"><strong>Cancellation:</strong> '+safe(v.info.policy)+'</p>':'')+
+    '<label style="display:block;margin:10px 0">Promo code (optional)<input id="checkoutCoupon" maxlength="24" placeholder="Enter coupon code" style="width:100%;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-transform:uppercase"></label>'+
     '<button class="cta" id="placeBooking">Pay ₹'+price+' & book</button>')
-   dlg.querySelector('#placeBooking').onclick=()=>instantPay({action:'begin',venue,day:date,hour,price,court,packageName})
+   dlg.querySelector('#placeBooking').onclick=()=>{
+     const coupon=(dlg.querySelector('#checkoutCoupon')?.value||'').trim().toUpperCase();
+     instantPay({action:'begin',venue,day:date,hour,price,court,packageName,coupon});
+   }
    return
  }
  if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'))return
@@ -462,3 +499,33 @@ async function mobileChange(action,venue,date,hour,price,index,packageName=null)
   else mobileSchedule(index,date)
  }
 }
+
+window.openCheckoutWithCoupon=(venue,date,hour,price,court,packageName,policy)=>{
+  popup(`<h2>Confirm &amp; Pay</h2>
+    <p>${safe(date)} · ${String(hour).padStart(2,"0")}:00 IST<br>Base price: <strong>₹${Number(price).toLocaleString("en-IN")}</strong></p>
+    ${policy?`<p class="szPolicy"><strong>Cancellation policy:</strong> ${safe(policy)}</p>`:`<p class="szPolicy">Paid slots require venue support for refunds.</p>`}
+    <form id="szCheckoutForm" style="display:grid;gap:10px;margin-top:10px">
+      <label>Promo code (optional)<input name="coupon" maxlength="24" placeholder="Enter coupon code" style="text-transform:uppercase"></label>
+      <button type="submit" class="cta">Proceed to Razorpay →</button>
+    </form>`);
+  dlg.querySelector("#szCheckoutForm").onsubmit=e=>{
+    e.preventDefault();
+    const coupon=e.target.elements.coupon.value.trim().toUpperCase();
+    instantPay({action:"begin",venue,day:date,hour,price,court:court||null,packageName:packageName||null,coupon});
+  };
+};
+
+window.useNearMe=()=>{
+  if(window.slotzoGps){window.slotzoGps=null;mobileFeed();return}
+  if(!navigator.geolocation)return slotzoToast("Location unavailable on this device.",true);
+  navigator.geolocation.getCurrentPosition(pos=>{
+    window.slotzoGps={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    listings.sort((a,b)=>{
+      const da=a.info?.lat&&a.info?.lng?haversineKm(window.slotzoGps.lat,window.slotzoGps.lng,Number(a.info.lat),Number(a.info.lng)):9999;
+      const db=b.info?.lat&&b.info?.lng?haversineKm(window.slotzoGps.lat,window.slotzoGps.lng,Number(b.info.lat),Number(b.info.lng)):9999;
+      return da-db;
+    });
+    slotzoToast("Sorted venues by distance!");
+    mobileFeed();
+  },()=>slotzoToast("Allow location access to sort by distance.",true),{timeout:8000});
+};

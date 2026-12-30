@@ -543,6 +543,7 @@ const smartPlans = (() => {
             ? `<button type="button" class="spPrimaryGreen" data-venues="${p.id}">Find Venue &amp; Split</button>
                <button type="button" class="spOutlineBtn" data-match="${p.id}">Find matching players</button>
                <div class="spMiniBtns">
+                 <button type="button" class="chip" data-chat="${p.id}">Group chat</button>
                  <button type="button" class="chip" data-invite="${p.id}">Invite ID</button>
                  <button type="button" class="chip" data-link="${p.id}">Link booking</button>
                  <button type="button" class="chip" data-edit="${p.id}">Edit</button>
@@ -557,7 +558,8 @@ const smartPlans = (() => {
                   ? `<span class="spStatusPill" style="text-align:center">You're part of this plan</span>`
                   : `<button type="button" class="spPrimaryGreen" data-join="${p.id}">Request to join</button>
                      <a class="spOutlineBtn" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer">Share to community</a>`
-                : `<button type="button" class="spOutlineBtn" data-venues="${p.id}">View venues</button>`
+                : `<button type="button" class="spPrimaryGreen" data-chat="${p.id}">Open group chat</button>
+                 <button type="button" class="spOutlineBtn" data-venues="${p.id}">View venues</button>`
         }
       </div>
     </article>`;
@@ -681,6 +683,46 @@ const smartPlans = (() => {
     </div>`;
   }
 
+  async function openChatModal(planId) {
+    popup("<h2>Group chat</h2><p class='spMuted'>Loading messages…</p>");
+    try {
+      const res = await api("&chat=" + encodeURIComponent(planId));
+      const rows = res.messages || [];
+      const meId = window.player?.account;
+      popup(
+        `<h2>Group chat</h2>
+         <div class="spChatList" id="spChatList">${
+           rows.map(m => `<div class="spChatMsg ${m.account === meId ? "mine" : ""}">
+             <small>${safe(m.author)}</small>
+             <p>${safe(m.body)}</p>
+           </div>`).join("") || "<p class='spMuted'>No messages yet. Say hi to your squad!</p>"
+         }</div>
+         <form id="spChatForm" class="spSearchRow">
+           <input name="body" required maxlength="400" placeholder="Write a message…">
+           <button type="submit" class="chip active">Send</button>
+         </form>`
+      );
+      const listEl = dlg.querySelector("#spChatList");
+      if (listEl) listEl.scrollTop = listEl.scrollHeight;
+      dlg.querySelector("#spChatForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const input = e.target.elements.body;
+        const body = input.value.trim();
+        if (!body) return;
+        input.disabled = true;
+        try {
+          await api("", { action: "sendMessage", planId, body });
+          openChatModal(planId);
+        } catch (err) {
+          input.disabled = false;
+          toast(err.message, true);
+        }
+      };
+    } catch (e) {
+      popup("<h2>Chat unavailable</h2><p class='spMuted'>" + safe(e.message) + "</p>");
+    }
+  }
+
   function openInviteModal(planId) {
     popup(
       `<h2>Invite by SlotZo User ID</h2>
@@ -748,7 +790,9 @@ const smartPlans = (() => {
   async function openVenuesModal(planId) {
     popup("<h2>Recommended Venues &amp; Split</h2><p class='spMuted'>Checking matching venues…</p>");
     try {
-      const res = await api("&venues=" + encodeURIComponent(planId));
+      let gpsQs = "";
+      if (window.slotzoGps) gpsQs = "&lat=" + window.slotzoGps.lat + "&lng=" + window.slotzoGps.lng;
+      const res = await api("&venues=" + encodeURIComponent(planId) + gpsQs);
       popup(
         `<h2>Recommended Venues &amp; Split</h2>
          <p class="spMuted">Plan stays separate from paid bookings until checkout completes.</p>` +
@@ -757,7 +801,7 @@ const smartPlans = (() => {
               (v) => `<div class="spVenueRow">
                 <div>
                   <strong>${safe(v.name)}</strong>
-                  <small>${safe(v.sport)} · ${safe(v.area)} · ${safe(v.hours)}</small>
+                  <small>${safe(v.sport)} · ${safe(v.area)}${v.distance_km !== null && v.distance_km !== undefined ? " · " + v.distance_km + " km away" : ""} · ${safe(v.hours)}</small>
                   <small>Group: <b>₹${v.group_price.toLocaleString("en-IN")}</b> · Split: <b>₹${v.per_person.toLocaleString("en-IN")}/person</b> ${v.within_budget ? "· Within budget" : ""}</small>
                 </div>
                 <button type="button" class="chip active" data-open-venue="${v.id}">Check slots →</button>
@@ -878,6 +922,9 @@ const smartPlans = (() => {
   }
 
   function bindPlanActions(scope) {
+    scope.querySelectorAll("[data-chat]").forEach(
+      (b) => (b.onclick = () => openChatModal(b.dataset.chat)),
+    );
     scope.querySelectorAll("[data-invite]").forEach(
       (b) => (b.onclick = () => openInviteModal(b.dataset.invite)),
     );
