@@ -672,48 +672,11 @@ const hub = (() => {
       'type="number" required min="0" max="23"',
     );
   function planner() {
-    const p = planData || {};
-    root.innerHTML =
-      feature("Smart Plan", "calendar-days") +
-      '<div id="smartPlansRoot"></div><hr class="spDivider">' +
-      '<p>Build an itinerary from open one-hour slots in Bengaluru.</p><form class="panel planning" onsubmit="event.preventDefault();hub.build(this)"><div class="pair">' +
-      field(
-        "Budget ₹",
-        "budget",
-        p.budget || 500,
-        'type="number" required min="1" max="1000000"',
-      ) +
-      select("Budget type", "basis", ["Per person", "Whole group"], p.basis) +
-      field(
-        "Group size",
-        "size",
-        p.size || 2,
-        'type="number" required min="1" max="100"',
-      ) +
-      field("Area", "area", p.area ?? prefs.area, 'placeholder="Bengaluru"') +
-      timing(p) +
-      field(
-        "Hours",
-        "duration",
-        p.duration || 3,
-        'type="number" required min="1" max="24"',
-      ) +
-      select("Setting", "setting", ["Any", "Indoor", "Outdoor"], p.setting) +
-      (androidShell ? "" : field(
-        "Max distance · km",
-        "distance",
-        p.distance,
-        'type="number" min="1" max="500" placeholder="Optional · uses GPS"',
-      )) +
-      "</div><h3>Interests</h3>" +
-      checks(p.interests || []) +
-      submit("Find plans →") +
-      '</form><section id="routes"></section>';
+    root.innerHTML = '<div id="smartPlansRoot"></div>';
     if (typeof smartPlans !== "undefined") {
       const spEl = root.querySelector("#smartPlansRoot");
       if (spEl) smartPlans.mount(spEl);
     }
-    if (planData) draw();
   }
   async function build(form) {
     const f = new FormData(form),
@@ -1174,20 +1137,11 @@ const hub = (() => {
     if (i === 5) {
       planner();
       paint();
-      const form = root.querySelector(".planning");
-      const area = form.elements.area;
-      const previousArea = area.value;
       const previousPrefs = prefs;
       read(true)
         .then(() => {
-          if (k !== generation || !form.isConnected) return;
+          if (k !== generation) return;
           if (previousPrefs !== prefs) header(i);
-          if (
-            !planData &&
-            area.value === previousArea &&
-            document.activeElement !== area
-          )
-            area.value = prefs.area;
         })
         .catch(() => {});
       directoryData.get().catch(() => {});

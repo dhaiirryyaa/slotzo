@@ -481,3 +481,85 @@
   border-top: 1px solid var(--line);
   margin: 22px 0;
 }
+.spPicker {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.spPicker select {
+  width: 100%;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.spMemberList {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.spMemberChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 650;
+}
+.spMemberChip button {
+  padding: 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.spReqBox {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.spReqRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.spSentRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+.spSentRow small {
+  display: block;
+  color: var(--muted);
+}
+.spLinked {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+.spSearchRow input {
+  flex: 1;
+  min-width: 140px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+.spPrimaryGreen:disabled {
+  opacity: 0.6;
+}
