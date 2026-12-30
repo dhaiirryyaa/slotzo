@@ -1,5 +1,7 @@
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
+import {initArena,arena} from '../lib/arena.js'
+let arenaReady
 let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
 let surveyReady
@@ -46,6 +48,11 @@ export default async function handler(req,res){
     }
     if(req.query.view==='calendar'&&req.method==='POST'&&!['cancel','block','release'].includes(req.body?.action))
       return res.status(409).json({error:'Refresh SlotZo to use instant checkout.'})
+    if(req.query.view==='arena'){
+      await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
+      const [status,result]=await arena(query,owner,req.method,req.method==='GET'?req.query:req.body||{})
+      return res.status(status).json(result)
+    }
     if(req.query.view==='analytics'){
       if(req.method!=='GET')return res.status(405).json({})
       return res.json(await partnerStats(query,owner))

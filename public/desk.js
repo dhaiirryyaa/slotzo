@@ -47,7 +47,9 @@ function ownerDesk(index, date) {
     statusTimer,
     newBookingCount = 0,
     latestNew = null,
-    initializedSeen = false;
+    initializedSeen = false,
+    arenaData = { offers: [], media: [], archived: [] },
+    arenaLoaded = false;
   const isToday = date === day(),
     isTomorrow = date === day(1);
   const venueOptions =
@@ -100,6 +102,9 @@ function ownerDesk(index, date) {
  <div class="deskTabs">
    <button class="chip" data-view="grid" aria-pressed="true">Slot grid (Walk-ins)</button>
    <button class="chip" data-view="schedule" aria-pressed="false">Daily schedule</button>
+   <button class="chip" data-view="offers" aria-pressed="false">Offers &amp; events</button>
+   <button class="chip" data-view="media" aria-pressed="false">Media</button>
+   <button class="chip" data-view="archive" aria-pressed="false">Archive</button>
    <button class="chip" id="deskBookings">All bookings</button>
    <button class="chip" id="deskStatsLink">Analytics</button>
  </div>
@@ -166,6 +171,7 @@ function ownerDesk(index, date) {
      </div>
    </section>
  </div>
+ <section id="deskArenaPanel" hidden></section>
 </div>`;
   const el = (s) => root.querySelector(s);
   const notice = el("#deskStatus"),
@@ -227,11 +233,164 @@ function ownerDesk(index, date) {
       draw();
     };
   }
+  const arenaPanel = el("#deskArenaPanel");
+  const isArenaView = (v) => ["offers", "media", "archive"].includes(v);
+  async function loadArena() {
+    arenaPanel.innerHTML = "<p class='deskMuted'>Loading…</p>";
+    try {
+      arenaData = await mobileApi("?view=arena&venue=" + id);
+      arenaLoaded = true;
+      renderArena();
+    } catch (e) {
+      arenaPanel.innerHTML = "<p class='deskMuted'>Could not load data. " + safe(e.message || "") + "</p>";
+    }
+  }
+  async function arenaAction(payload, okMsg) {
+    if (busy) return;
+    busy = true;
+    try {
+      await mobileApi("?view=arena", { venue: id, ...payload });
+      showStatus(okMsg);
+      await loadArena();
+    } catch (e) {
+      showStatus(e.message || "Action failed.", true);
+    } finally {
+      busy = false;
+    }
+  }
+  function renderArena() {
+    if (view === "offers") {
+      const todayIso = day();
+      arenaPanel.innerHTML = `
+        <h3>Offers, events &amp; coupon codes</h3>
+        <p class="deskMuted">Publish date-ranged offers, tournaments or events (IST). Pause anytime without deleting.</p>
+        <form id="offerForm" class="deskArenaForm">
+          <div class="pair">
+            <label>Type<select name="kind"><option>Offer</option><option>Tournament</option><option>Event</option></select></label>
+            <label>Headline<input name="title" required maxlength="75" placeholder="Sunday squad tournament"></label>
+          </div>
+          <label>Details<input name="details" maxlength="350" placeholder="Time, rules or how to join"></label>
+          <div class="pair">
+            <label>Display from<input name="start" type="date" required value="${todayIso}"></label>
+            <label>Through<input name="end" type="date" required value="${todayIso}"></label>
+          </div>
+          <div class="pair" id="offerCouponFields">
+            <label>Coupon code (optional)<input name="code" maxlength="24" placeholder="SQUAD10"></label>
+            <label>Discount %<input name="percent" type="number" min="1" max="99" value="10"></label>
+          </div>
+          <button type="submit" class="cta">Save announcement</button>
+        </form>
+        <div class="deskArenaList">
+          ${arenaData.offers.map((o) => `
+            <article class="deskArenaItem">
+              <div>
+                <strong>${safe(o.kind)} · ${safe(o.title)}</strong>
+                <small>${safe(o.start)} → ${safe(o.end)}${o.code ? " · Code " + safe(o.code) : ""}${o.percent ? " · " + o.percent + "% off" : ""}</small>
+                ${o.details ? "<p>" + safe(o.details) + "</p>" : ""}
+              </div>
+              <div class="deskRowBtns">
+                <button type="button" class="chip" data-offer-toggle="${o.id}">${o.active ? "Active" : "Paused"}</button>
+                <button type="button" class="chip deskDangerBtn" data-offer-del="${o.id}">Delete</button>
+              </div>
+            </article>`).join("") || "<p class='deskEmpty'>No offers or events yet.</p>"}
+        </div>`;
+      const form = arenaPanel.querySelector("#offerForm");
+      const couponBox = arenaPanel.querySelector("#offerCouponFields");
+      form.elements.kind.onchange = () => {
+        couponBox.hidden = form.elements.kind.value !== "Offer";
+      };
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        arenaAction({ action: "saveOffer", ...data }, "Announcement saved.");
+      };
+      arenaPanel.querySelectorAll("[data-offer-toggle]").forEach((b) => {
+        b.onclick = () => arenaAction({ action: "toggleOffer", id: b.dataset.offerToggle }, "Updated status.");
+      });
+      arenaPanel.querySelectorAll("[data-offer-del]").forEach((b) => {
+        b.onclick = () => {
+          if (confirm("Delete this announcement?"))
+            arenaAction({ action: "deleteOffer", id: b.dataset.offerDel }, "Announcement deleted.");
+        };
+      });
+    } else if (view === "media") {
+      arenaPanel.innerHTML = `
+        <h3>Media library</h3>
+        <p class="deskMuted">Publish HTTPS image or MP4 video links for this venue gallery (up to 100 items).</p>
+        <form id="mediaForm" class="deskArenaForm">
+          <div class="pair">
+            <label>Type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>
+            <label>Category<input name="category" maxlength="40" value="Highlights" placeholder="Highlights"></label>
+          </div>
+          <label>Title<input name="title" required maxlength="80" placeholder="Evening match highlights"></label>
+          <label>HTTPS URL<input name="url" type="url" required placeholder="https://..."></label>
+          <button type="submit" class="cta">Publish media</button>
+        </form>
+        <div class="deskArenaList">
+          ${arenaData.media.map((m) => `
+            <article class="deskArenaItem">
+              <div class="deskMediaRow">
+                ${m.kind === "image" ? "<img class='deskMediaThumb' src='" + safe(m.url) + "' alt=''>" : "<span class='deskMediaBadge'>VIDEO</span>"}
+                <div>
+                  <strong>${safe(m.title)}</strong>
+                  <small>${safe(m.category)} · ${safe(m.kind)} · ${m.active ? "Visible" : "Hidden"}</small>
+                </div>
+              </div>
+              <div class="deskRowBtns">
+                <a class="chip" href="${safe(m.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+                <button type="button" class="chip" data-media-toggle="${m.id}">${m.active ? "Hide" : "Show"}</button>
+                <button type="button" class="chip deskDangerBtn" data-media-del="${m.id}">Delete</button>
+              </div>
+            </article>`).join("") || "<p class='deskEmpty'>No media published yet.</p>"}
+        </div>`;
+      const form = arenaPanel.querySelector("#mediaForm");
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        arenaAction({ action: "addMedia", ...data }, "Media published.");
+      };
+      arenaPanel.querySelectorAll("[data-media-toggle]").forEach((b) => {
+        b.onclick = () => arenaAction({ action: "toggleMedia", id: b.dataset.mediaToggle }, "Visibility updated.");
+      });
+      arenaPanel.querySelectorAll("[data-media-del]").forEach((b) => {
+        b.onclick = () => {
+          if (confirm("Remove this media item?"))
+            arenaAction({ action: "deleteMedia", id: b.dataset.mediaDel }, "Media removed.");
+        };
+      });
+    } else if (view === "archive") {
+      arenaPanel.innerHTML = `
+        <h3>Transaction archive (${arenaData.archived.length})</h3>
+        <p class="deskMuted">Archived paid bookings stay safely recorded here. Restoring does not change payment or slot status.</p>
+        <div class="deskArenaList">
+          ${arenaData.archived.map((a) => `
+            <article class="deskArenaItem">
+              <div>
+                <strong>${a.day ? safe(a.day) + " · " + clock(a.hour) + " IST" : "Archived booking"}</strong>
+                <small>Ref ${safe(shortRef(a.reference))}${a.amount ? " · ₹" + a.amount.toLocaleString("en-IN") : ""}${a.paid ? " · Paid online" : ""}</small>
+              </div>
+              <button type="button" class="chip" data-restore="${a.reference}">Restore to bookings</button>
+            </article>`).join("") || "<p class='deskEmpty'>No archived transactions yet. Open Details on a paid booking to archive it.</p>"}
+        </div>`;
+      arenaPanel.querySelectorAll("[data-restore]").forEach((b) => {
+        b.onclick = () => arenaAction({ action: "archive", bookingId: b.dataset.restore, archived: false }, "Restored to bookings.");
+      });
+    }
+  }
   function setView(nextView) {
     view = nextView;
     root.querySelectorAll(".deskTabs button[data-view]").forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.view === view));
     });
+    const arenaMode = isArenaView(view);
+    el(".deskLayout").hidden = arenaMode;
+    el(".deskDate").hidden = arenaMode;
+    arenaPanel.hidden = !arenaMode;
+    if (arenaMode) {
+      if (arenaLoaded) renderArena();
+      else loadArena();
+      return;
+    }
     el("#deskGridWrap").hidden = view !== "grid";
     el("#deskListWrap").hidden = view !== "schedule";
     el("#deskPanelTitle").textContent =
@@ -295,7 +454,11 @@ function ownerDesk(index, date) {
             '</code><button type="button" class="chip" id="copyRefBtn">Copy ID</button></div>'
           : "") +
         (r.state === "Booked"
-          ? '<div class="deskModalActions"><a class="chip active" href="' +
+          ? '<div class="deskModalActions">' +
+            (r.paid && r.reference
+              ? '<button type="button" class="chip" id="archiveBookingBtn">Archive transaction</button>'
+              : "") +
+            '<a class="chip active" href="' +
             safe(waHref) +
             '" target="_blank" rel="noopener noreferrer">Share WhatsApp confirmation ↗</a></div>'
           : ""),
@@ -309,6 +472,13 @@ function ownerDesk(index, date) {
         } catch {
           copyBtn.textContent = "Copy failed";
         }
+      };
+    }
+    const archBtn = document.querySelector("#archiveBookingBtn");
+    if (archBtn) {
+      archBtn.onclick = async () => {
+        dlg.close();
+        await arenaAction({ action: "archive", bookingId: r.reference, archived: true }, "Moved to Transaction archive.");
       };
     }
   }

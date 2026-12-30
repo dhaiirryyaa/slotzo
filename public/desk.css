@@ -528,3 +528,88 @@
 #deskStats {
   grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
 }
+
+/* Offers, Media & Transaction Archive */
+.deskArenaForm {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+.deskArenaForm .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.deskArenaForm input,
+.deskArenaForm select {
+  margin: 6px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--ink);
+  width: 100%;
+}
+.deskArenaList {
+  display: grid;
+  gap: 10px;
+}
+.deskArenaItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.deskArenaItem small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.deskArenaItem p {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.deskMediaRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.deskMediaThumb {
+  width: 64px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+.deskMediaBadge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 48px;
+  border-radius: 10px;
+  background: #101829;
+  color: #c1fa43;
+  font-size: 11px;
+  font-weight: 800;
+}
+.deskModalActions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.deskLayout[hidden],
+.deskDate[hidden],
+#deskArenaPanel[hidden] {
+  display: none !important;
+}
+@media (max-width: 520px) {
+  .deskArenaForm .pair {
+    grid-template-columns: 1fr;
+  }
+}
