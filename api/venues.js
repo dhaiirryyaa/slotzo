@@ -1,7 +1,8 @@
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
 import {initArena,arena,venueHighlights} from '../lib/arena.js'
-let arenaReady
+import {initPlans,plans} from '../lib/plans.js'
+let arenaReady,plansReady
 let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
 let surveyReady
@@ -57,6 +58,12 @@ export default async function handler(req,res){
     if(req.query.view==='arena'){
       await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
       const [status,result]=await arena(query,owner,req.method,req.method==='GET'?req.query:req.body||{})
+      return res.status(status).json(result)
+    }
+    if(req.query.view==='plans'){
+      await (profileReady??=initProfile(query).catch(err=>{profileReady=null;throw err}))
+      await (plansReady??=initPlans(query).catch(err=>{plansReady=null;throw err}))
+      const [status,result]=await plans(query,user,req.method,req.method==='GET'?req.query:req.body||{})
       return res.status(status).json(result)
     }
     if(req.query.view==='analytics'){

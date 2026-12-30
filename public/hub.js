@@ -674,7 +674,8 @@ const hub = (() => {
   function planner() {
     const p = planData || {};
     root.innerHTML =
-      feature("Plan", "calendar-days") +
+      feature("Smart Plan", "calendar-days") +
+      '<div id="smartPlansRoot"></div><hr class="spDivider">' +
       '<p>Build an itinerary from open one-hour slots in Bengaluru.</p><form class="panel planning" onsubmit="event.preventDefault();hub.build(this)"><div class="pair">' +
       field(
         "Budget ₹",
@@ -708,6 +709,10 @@ const hub = (() => {
       checks(p.interests || []) +
       submit("Find plans →") +
       '</form><section id="routes"></section>';
+    if (typeof smartPlans !== "undefined") {
+      const spEl = root.querySelector("#smartPlansRoot");
+      if (spEl) smartPlans.mount(spEl);
+    }
     if (planData) draw();
   }
   async function build(form) {
