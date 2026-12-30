@@ -1,11 +1,16 @@
 .desk {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
-  padding-bottom: 85px;
+  padding-bottom: 100px;
 }
 .deskBar,
 .deskDate,
+.deskDateNav,
+.deskBarActions,
+.deskRowBtns,
+.deskRowTop,
+.deskPresets,
 #deskFilters,
 .deskList article {
   display: flex;
@@ -17,16 +22,34 @@
 .deskDate {
   justify-content: space-between;
 }
-.deskDate input {
+.deskDate .chip[aria-pressed="true"] {
+  background: var(--lime);
+  color: #101829;
+  border-color: transparent;
+}
+.deskDate .iconBtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+.deskDate input[type="date"] {
   width: auto;
-  flex: 1;
-  min-width: 145px;
+  min-width: 150px;
   margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
 }
 .desk section {
   margin: 0;
   border-radius: 22px;
-  padding: clamp(14px, 2vw, 24px);
+  padding: clamp(14px, 2vw, 22px);
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -47,27 +70,28 @@
 }
 .deskHero h2 {
   color: white;
-  margin: 10px 0;
-  font-size: 30px;
+  margin: 8px 0 6px;
+  font-size: clamp(22px, 3vw, 30px);
 }
 .deskHero span {
-  font-size: 14px;
+  font-size: 13px;
   color: #dce7e2;
 }
 #deskStats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  border-top: 1px solid #ffffff35;
-  margin-top: 18px;
-  padding-top: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  border-top: 1px solid #ffffff2b;
+  margin-top: 16px;
+  padding-top: 16px;
   font-size: 12px;
+  color: #dce7e2;
 }
 #deskStats strong {
   display: block;
-  font-size: clamp(17px, 3vw, 25px);
+  font-size: clamp(16px, 2.5vw, 24px);
   overflow-wrap: anywhere;
-  margin-bottom: 5px;
+  margin-bottom: 3px;
 }
 .deskLayout {
   display: grid;
@@ -77,12 +101,24 @@
 }
 .deskEditor {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .desk h3,
 .desk label,
 .desk p {
   margin: 0;
+}
+.deskMuted {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.deskPresets {
+  gap: 6px;
+}
+.deskPresets .chip {
+  padding: 6px 11px;
+  font-size: 12px;
 }
 .deskEditor .pair {
   display: grid;
@@ -92,38 +128,104 @@
 .deskEditor .pair label {
   min-width: 0;
 }
-.deskList input {
-  margin: 15px 0;
+.deskEditor select {
+  margin: 6px 0 0;
+}
+.deskDangerBtn {
+  color: #b42318;
+  border-color: #f3c6c2 !important;
+  background: #fef3f2 !important;
+}
+.dark .deskDangerBtn {
+  color: #fda29b;
+  border-color: #6b2b27 !important;
+  background: #2e1716 !important;
+}
+.deskQuickLinks {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.deskSearchWrap {
+  margin: 14px 0 12px;
+}
+.deskSearchWrap input[type="search"] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  outline: 0;
+}
+.deskSearchWrap input[type="search"]:focus {
+  border-color: #85b832;
+}
+#deskFilters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+#deskFilters::-webkit-scrollbar {
+  display: none;
+}
+#deskFilters .chip {
+  white-space: nowrap;
+  flex: none;
+  padding: 7px 12px;
+  font-size: 12px;
 }
 #deskFilters button[aria-pressed="true"] {
-  background: #c1fc43;
-  color: #11251e;
-}
-#deskRows article {
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  font-size: 14px;
+  background: var(--lime);
+  color: #101829;
+  border-color: transparent;
 }
 #deskRows {
-  margin-top: 16px;
+  margin-top: 8px;
 }
-#deskRows article div {
+#deskRows article {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+#deskRows article > b {
+  font-size: 14px;
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+.deskRowInfo {
   flex: 1;
-  min-width: 115px;
+  min-width: 140px;
 }
-#deskRows small {
+.deskRowTop {
+  gap: 6px;
+}
+.deskAmt {
+  font-weight: 800;
+  font-size: 13px;
+}
+.deskRowSub {
   display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
   overflow-wrap: anywhere;
-  font-size: 11px;
 }
-#deskRows strong {
+#deskRows strong[data-state] {
   background: #e5edf6;
   color: #203c56;
   border-radius: 8px;
-  padding: 4px 7px;
+  padding: 3px 8px;
+  font-size: 12px;
   display: inline-block;
 }
-#deskRows [data-state="Pending"] {
+#deskRows [data-state="Pending"],
+#deskRows [data-state="Checkout"] {
   background: #fff0c9;
   color: #80480d;
 }
@@ -135,13 +237,137 @@
   background: #ffe1dc;
   color: #933424;
 }
-#deskStatus:not(:empty) {
-  position: sticky;
-  bottom: 90px;
-  background: #132e27;
-  color: white;
+#deskRows [data-state="Cancelled"] {
+  background: #eef0f4;
+  color: #5c6676;
+}
+.dark #deskRows [data-state="Open"] {
+  background: #173326;
+  color: #86efac;
+}
+.dark #deskRows [data-state="Blocked"] {
+  background: #3a1d1c;
+  color: #fca5a5;
+}
+.dark #deskRows [data-state="Booked"] {
+  background: #1f2e45;
+  color: #93c5fd;
+}
+.dark #deskRows [data-state="Pending"],
+.dark #deskRows [data-state="Checkout"] {
+  background: #3b2d12;
+  color: #fcd34d;
+}
+.dark #deskRows [data-state="Cancelled"] {
+  background: #252b36;
+  color: #aab2bf;
+}
+.payTag {
+  font-size: 11px;
+  font-weight: 750;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.payTag.paid {
+  background: #dcfce7;
+  color: #166534;
+}
+.payTag.unpaid {
+  background: #fef3c7;
+  color: #92400e;
+}
+.deskRowBtns {
+  gap: 6px;
+}
+.deskRowBtns .chip {
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.deskEmpty {
+  padding: 20px 0;
+  color: var(--muted);
+  text-align: center;
+}
+#deskStatus[hidden] {
+  display: none;
+}
+#deskStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
   border-radius: 14px;
-  padding: 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#deskStatus.deskStatusOk {
+  background: #132e27;
+  color: #d9ffb3;
+}
+#deskStatus.deskStatusErr {
+  background: #4a1816;
+  color: #ffd6d2;
+}
+#deskStatus button {
+  color: inherit;
+  padding: 2px 6px;
+  font-size: 14px;
+}
+.deskDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.deskDetailGrid > div {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.deskDetailGrid small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.deskDetailGrid strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+}
+.deskRefBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.deskRefBox small {
+  width: 100%;
+  font-size: 11px;
+  color: var(--muted);
+}
+.deskRefBox code {
+  flex: 1;
+  min-width: 120px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  #deskStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .deskDate {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .deskDate input[type="date"] {
+    width: 100%;
+  }
 }
 @media (min-width: 850px) {
   body:not(:has(.phone)) .deskLayout {
