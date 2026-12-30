@@ -56,13 +56,10 @@ assert.deepEqual(
 );
 const v = randomUUID();
 await q(
-  "insert into slotzo_private.venues(id,owner,name,sport,area,address,price,hours,phone,published,info) values($1,$2,'Court','Tennis','South','Street',500,'9-5','1234567890',true,$3)",
+  "insert into slotzo_private.venues(id,owner,name,sport,area,address,price,hours,phone,published,info) values($1,$2,'Court','Tennis','South','Street',500,'Mon–Sun · 10:00 – 11:00','1234567890',true,$3)",
   [v, a.account, JSON.stringify({ capacity: "4", setting: "Indoor" })],
 );
-await q(
-  "insert into slotzo_private.calendar(venue,day,hour) values($1,'2099-01-01',10)",
-  [v],
-);
+
 const p = {
   ...game,
   action: "plan",
@@ -81,7 +78,7 @@ for (const opts of [
   assert.deepEqual(await post(b, { ...p, ...opts }), [200, []]);
 await post(b, { action: "view", id: v });
 assert.equal((await get(a)).ranking[0].views, 1);
-await q("update slotzo_private.calendar set player=$1", [a.account]);
+await q("insert into slotzo_private.calendar(venue,day,hour,player) values($1,'2099-01-01',10,$2)",[v,a.account]);
 assert.deepEqual(await post(b, p), [200, []]);
 await q(
   "create table slotzo_private.sessions(account uuid,expires timestamptz)",

@@ -1,3 +1,4 @@
+import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
 let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
@@ -22,26 +23,29 @@ export default async function handler(req,res){
     const owner=user?.account
     const photo=req.method==='GET'&&req.query.view==='photo'
     if(!directory&&!photo&&!availability&&!owner)return res.status(401).json({})
-    if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:paymentMode()})
+    if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:enabled()?'live':null})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
-    if(!directory&&!photo)await (calendarReady??=initCalendar(query).catch(err=>{calendarReady=null;throw err}))
-    if(availability&&req.query.group==='1'){
-      const {venue,day}=req.query
-      if(!/^[a-f0-9-]{36}$/.test(venue)||!/^\d{4}-\d{2}-\d{2}$/.test(day))return res.status(400).json({})
-      return res.json(await query(`SELECT c.venue,c.hour FROM slotzo_private.venues a
-        JOIN slotzo_private.venues v ON v.owner=a.owner AND lower(trim(v.name))=lower(trim(a.name))
-          AND lower(trim(v.address))=lower(trim(a.address)) AND lower(trim(v.sport))=lower(trim(a.sport))
-        JOIN slotzo_private.calendar c ON c.venue=v.id AND c.day=$2
-        WHERE a.id=$1 AND a.published AND v.published AND a.info->>'court'<>'' AND v.info->>'court'<>''
-          AND c.player IS NULL AND c.block_reason IS NULL ORDER BY c.hour,c.venue`,[venue,day]))
-    }
+    if(!directory&&!photo)await (calendarReady??=initCalendar(query).then(()=>initInstant(query)).catch(err=>{calendarReady=null;throw err}))
     if(availability){
-      const [status,data]=await calendar(query,{account:null},'GET',{venue:req.query.venue,day:req.query.day})
-      return res.status(status).json(status===200?data.map(({hour,booked})=>({hour,booked})):data)
+      const [code,result]=await openHours(query,req.query)
+      return res.status(code).json(result)
     }
+    if(req.query.view==='checkouts'&&req.method==='GET')return res.json(await outstanding(query,owner))
+    if(req.query.view==='payment'&&['begin','check','abandon'].includes(req.body?.action)){
+      if(!enabled())return res.status(503).json({error:'Online payments are unavailable. No booking was made.'})
+      if(req.body.action!=='begin'){
+        const [row]=await query('SELECT link FROM slotzo_private.checkouts WHERE id::text=$1 AND player=$2',[req.body.id,owner])
+        if(!row)return res.status(404).json({})
+        return res.json(await settle(sql,row.link,req.body.action==='abandon'))
+      }
+      const [code,result]=await sql.begin(tx=>begin((s,args=[])=>tx.unsafe(s,args),user,req.body))
+      return res.status(code).json(result)
+    }
+    if(req.query.view==='calendar'&&req.method==='POST'&&!['cancel','block','release'].includes(req.body?.action))
+      return res.status(409).json({error:'Refresh SlotZo to use instant checkout.'})
     if(req.query.view==='analytics'){
       if(req.method!=='GET')return res.status(405).json({})
       return res.json(await partnerStats(query,owner))
@@ -83,6 +87,10 @@ export default async function handler(req,res){
     const [status,data]=req.query.view==='calendar'
       ?req.method==='GET'?await calendar(query,user,'GET',{...req.query,view:req.query.mode}):await sql.begin(tx=>calendar((q,args=[])=>tx.unsafe(q,args),user,'POST',req.body||{}))
       :await venues(query,owner,req.method,req.body||{})
+    if(req.query.view==='calendar'&&req.method==='GET'&&status===200){
+      if(req.query.mode==='desk')return res.json(await deskRows(query,req.query.venue,req.query.day,data))
+      if(['mine','owner'].includes(req.query.mode))return res.json(data.filter(r=>!r.request_id))
+    }
     res.status(status).json(data)
   }catch(err){
     if(err.constraint_name==='unique_court_name')return res.status(409).json({error:'That court already exists here. Choose a different court name.'})

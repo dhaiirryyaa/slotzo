@@ -1,3 +1,4 @@
+import {settle,initInstant} from '../lib/instant.js'
 import {database} from '../lib/session.js'
 import {payment,paymentMode} from '../lib/payments.js'
 import {createHmac,timingSafeEqual} from 'node:crypto'
@@ -24,6 +25,12 @@ export default async function handler(req,res){
   if(!['payment_link.paid','payment_link.cancelled','payment_link.expired'].includes(event.event))return res.status(204).end()
   const id=event.payload.payment_link.entity.id
   const sql=await database()
+  await initInstant((s,args=[])=>sql.unsafe(s,args))
+  const resultNow=await settle(sql,id)
+   if(resultNow){
+     if(resultNow.status==='pending')throw Error('Awaiting capture')
+     return res.status(204).end()
+   }
   await sql.begin(async tx=>{
    const [row]=await tx`SELECT venue,day::text,hour,player FROM slotzo_private.calendar WHERE payment_link=${id} AND NOT paid FOR UPDATE`
    if(!row)return

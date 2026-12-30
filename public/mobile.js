@@ -271,7 +271,8 @@ function watchMobile(path,draw){
   if(key!==generation)return
   if(!document.hidden)try{
    const data=await (path==='analytics'?analyticsData.get():mobileApi((player.guest?'?view=availability&':'?view=calendar&')+path))
-   if(key===generation)root.querySelector('#stream').innerHTML=draw(data)||'<p>Nothing scheduled yet.</p>'
+   const attempts=path==='mode=mine'?await mobileApi('?view=checkouts'):[]
+   if(key===generation)root.querySelector('#stream').innerHTML=checkoutCards(attempts)+draw(data)||'<p>Nothing scheduled yet.</p>'
   }catch(e){if(key===generation)root.querySelector('#stream').textContent=e.message}
   if(key===generation)refreshTimer=setTimeout(update,5000)
  }
@@ -297,11 +298,6 @@ async function mobileBookings(owner){
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
-  if(b.request_id){
-    const act=(label,action)=>btn(label,`respondToRequest('${action}',${args},'${b.request_id}')`,'chip active')
-    return '<article class="panel"><small>'+(b.request_status==='declined'?'Request unavailable':owner?'Booking request':'Waiting for venue approval')+'</small><h3>'+safe(b.name)+'</h3><p>'+b.day+' · '+b.hour+':00 IST · ₹'+b.amount+(owner?' · @'+safe(b.guest):'')+'</p>'+
-     (owner?act('Approve booking','approve')+act('Decline','decline'):b.request_status==='pending'?act('Withdraw request','withdraw'):'')+'</article>'
-  }
   let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)
   if(!owner&&!b.paid){
    if(mode==="live")controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay',`checkout('pay',${args})`,'cta')
@@ -310,7 +306,7 @@ async function mobileBookings(owner){
    else controls+=btn('Cancel reservation',`mobileChange('cancel',${args})`)
   }
   return '<article class="panel"><h3>'+safe(b.name)+'</h3>'+(b.reference?'<small style="overflow-wrap:anywhere">Booking ID · '+safe(b.reference)+'</small>':'')+'<p>'+b.day+' · '+b.hour+':00 IST<br>₹'+b.amount+' · '+(b.paid?'Paid':b.pending?'Payment pending':'Unpaid')+(owner?' · @'+safe(b.guest):'')+'</p>'+(!owner?venueContact(b):'')+controls+'</article>'
- }).join('')||'<section class="panel"><h3>No upcoming reservations</h3><p>Confirmed bookings and pending requests will appear here.</p></section>')
+ }).join('')||'<section class="panel"><h3>No upcoming reservations</h3><p>Confirmed bookings will appear here.</p></section>')
 }
 async function checkout(action,venue,date,hour){
  if(action==='stop'&&!confirm('Close checkout? Your reservation will remain until you cancel it.'))return
@@ -329,10 +325,33 @@ async function checkout(action,venue,date,hour){
   mobileBookings(false)
  }catch(e){mobileBookings(false);popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>')}
 }
-async function respondToRequest(action,venue,day,hour,requestId){
- if(!confirm(({approve:'Confirm this booking',decline:'Decline this request',withdraw:'Withdraw this request'})[action]+' for '+day+' at '+hour+':00 IST?'))return
- try{await mobileApi('?view=calendar',{action,venue,day,hour,requestId});analyticsData.clear();hub.invalidate();mobileTab(2)}
- catch(e){alert(e.message)}
+function checkoutCards(items){
+ return items.map(x=>{
+   const label={pending:'Awaiting payment',refunding:'Refund in progress',refunded:'Refund processed',failed:'Refund needs support'}[x.status]
+   const check=btn(x.status==='pending'?'Continue or check payment':'Check refund',"instantPay({action:'check',id:'"+x.id+"'})",'chip active')
+   const close=btn('Cancel checkout',"instantPay({action:'abandon',id:'"+x.id+"'})")
+   return '<article class="panel"><small>'+label+' · No confirmed slot</small><h3>'+safe([x.name,x.selection].filter(Boolean).join(' · '))+'</h3><p>'+x.day+' · '+x.hour+':00 IST · ₹'+x.amount+'</p><small>'+safe(x.id)+'</small><div class="actions">'+(x.status==='pending'?check+close:x.status==='refunding'?check:'')+'</div></article>'
+ }).join('')
+}
+async function instantPay(body){
+ const key=generation
+ popup('<h2>Checking payment…</h2>')
+ try{
+   const r=await mobileApi('?view=payment',body)
+   if(key!==generation)return
+   const id=r.id||body.id
+   const messages={confirmed:'Payment verified. Your booking is confirmed.',closed:'Checkout closed. No slot was booked.',refunding:'Slot unavailable. Your full refund has been initiated.',refunded:'Slot unavailable. Razorpay processed your full refund.',failed:'Refund needs attention. Contact support with checkout ID '+id}
+   if(messages[r.status])popup('<h2>'+safe(messages[r.status])+'</h2>'+btn('View bookings','dlg.close()'))
+   else{
+     const url=new URL(r.url)
+     if(url.protocol!=='https:'||!['rzp.io','rzp.in','razorpay.com'].includes(url.host))throw Error('Unexpected checkout address.')
+     popup('<h2>Complete payment</h2><p>Return here after paying to verify your slot.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a>'+btn('Check payment',"instantPay({action:'check',id:'"+id+"'})"))
+   }
+   hub.invalidate();analyticsData.clear()
+   mobileTab(2)
+ }catch(e){
+   if(key===generation)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
+ }
 }
 function sameCourts(v){
  return v.court_group?listings.filter(x=>x.court_group===v.court_group):[v]
@@ -393,54 +412,19 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
 }
 async function mobileChange(action,venue,date,hour,price,index,packageName=null){
  if(!future(date,String(hour).padStart(2,'0')+':00'))return alert('Choose a future hour.')
- if(player.guest&&['book','request'].includes(action)){
+ if(player.guest&&action==='book'){
    location.assign('/?'+new URLSearchParams({login:'1',venue,date,hour,tier:packageName||''}))
-   return
- }
- if(action==='request'){
-   const v=listings.find(item=>item.id===venue)
-   popup('<small>OWNER APPROVAL REQUIRED</small><h2>'+safe(v.name)+'</h2><p>'+date+' · '+hour+':00 – '+(hour+1)+':00 IST · ₹'+price+'</p><p>The owner will see your username and can confirm this reservation. You can withdraw before approval in My reservations.</p><button class="cta" id="sendRequest">Send booking request</button><p role="alert"></p>')
-   dlg.querySelector('#sendRequest').onclick=async e=>{
-     const button=e.currentTarget
-     button.disabled=true
-     try{
-       await mobileApi('?view=calendar',{action,venue,day:date,hour,price})
-       dlg.close();mobileTab(2)
-     }catch{if(button.isConnected){button.disabled=false;button.nextElementSibling.textContent='Request unavailable. Check existing requests in My reservations or try another time.'}}
-   }
    return
  }
  if(action==='book'){
    const v=listings.find(item=>item.id===venue)
-   const key=generation
    const court=v.info?.court||null
-   const online=Date.parse(date+'T'+String(hour).padStart(2,'0')+':00:00+05:30')>Date.now()+16*60000 &&
-     (await mobileApi('?view=payment').catch(()=>({}))).mode==='live'
-   if(key!==generation)return
-   popup('<small>REVIEW RESERVATION</small><h2>'+safe([v.name,court,packageName].filter(Boolean).join(' · '))+'</h2>'+
-    '<p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST<br>1 hour · ₹'+price+'</p>'+
-    '<div class="venueDue"><strong>'+(online?'Razorpay':'Pay at venue')+' · ₹'+price+'</strong></div><p>Confirming reserves the slot and shares your username with the owner.'+(online?' Your reservation remains unpaid if you leave checkout. Resume or cancel from Bookings.':'')+'</p>'+
+   popup('<small>REVIEW & PAY</small><h2>'+safe([v.name,court,packageName].filter(Boolean).join(' · '))+'</h2>'+
+    '<p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p>'+
+    '<div class="venueDue"><strong>Razorpay · ₹'+price+'</strong></div><p>Your slot is confirmed after payment verification. If your payment succeeds but the slot cannot be confirmed, we’ll request a full refund.</p>'+
     (v?.info?.policy?'<p>Cancellation · '+safe(v.info.policy)+'</p>':'')+
-    '<p role="alert" id="reservationStatus"></p><button class="cta" id="placeBooking">'+(online?'Reserve & pay':'Confirm reservation')+' · ₹'+price+'</button>')
-   dlg.querySelector('#placeBooking').onclick=async e=>{
-     const button=e.currentTarget
-     button.disabled=true
-     button.textContent='Reserving…'
-     try{
-       const receipt=await mobileApi('?view=calendar',{action,venue,day:date,hour,price,court,packageName})
-       analyticsData.clear();hub.invalidate()
-       if(!receipt.reference)throw Error()
-       if(key!==generation)return
-       if(online){mobileIndex=2;return checkout('pay',venue,date,hour)}
-       mobileTab(2)
-       popup('<small>RESERVATION CONFIRMED</small><h2>'+safe(receipt.name)+'</h2><p>'+safe(date)+' · '+hour+':00 – '+(hour+1)+':00 IST</p><p>Booking ID<br><code style="overflow-wrap:anywhere">'+safe(receipt.reference)+'</code></p><p>₹'+receipt.amount+' due at the venue.</p>'+venueContact(receipt)+btn('View reservations','dlg.close()','cta'))
-     }catch(err){
-       if(button.isConnected){
-         button.remove()
-         dlg.querySelector('#reservationStatus').textContent='Could not confirm this slot. Check My reservations before trying again.'
-       }
-     }
-   }
+    '<button class="cta" id="placeBooking">Pay ₹'+price+' & book</button>')
+   dlg.querySelector('#placeBooking').onclick=()=>instantPay({action:'begin',venue,day:date,hour,price,court,packageName})
    return
  }
  if(!confirm(action.toUpperCase()+' · '+date+' at '+hour+':00 IST? This changes live availability.'))return

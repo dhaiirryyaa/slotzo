@@ -6,7 +6,7 @@ function ownerDesk(index, date) {
   const clock = (h) => String(h).padStart(2, "0") + ":00";
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const first = hours.find((h) => future(date, clock(h)));
-  const states = ["All", "Pending", "Booked", "Open", "Blocked", "Cancelled"];
+  const states = ["All", "Checkout", "Booked", "Open", "Blocked", "Cancelled"];
   let rows = [],
     filter = "All",
     visible = [],
@@ -23,9 +23,9 @@ function ownerDesk(index, date) {
    first === undefined
      ? "<p>No future hours left on this date. Choose a later day.</p>"
      : `
- <label>Action<select id="deskMode"><option value="range">Open for reservations</option><option value="Walk-in">Block · booked offline</option><option>Maintenance</option><option>Private event</option></select></label>
+ <label>Action<select id="deskMode"><option value="Walk-in">Block · booked offline</option><option>Maintenance</option><option>Private event</option></select></label>
  <div class="pair"><label>From<select id="deskStart"></select></label><label>Until<select id="deskEnd"></select></label></div>
- <button class="cta" id="deskApply">Open slots</button><p id="deskHint"></p>`
+ <button class="cta" id="deskApply">Block hours</button><p id="deskHint"></p>`
  }
  <div class="deskBar"><button class="chip" id="deskBookings">All bookings</button><button class="chip" id="deskStatsLink">Analytics</button></div>
  </section><section class="deskList"><div class="deskBar"><h3>Daily schedule</h3><button class="chip" id="deskCSV" disabled>Export CSV</button></div>
@@ -114,12 +114,8 @@ function ownerDesk(index, date) {
           const controls = !future(date, clock(r.hour))
             ? ""
             : r.state === "Open"
-              ? act("close", "Close")
-              : r.state === "Blocked"
-                ? act("release", "Reopen")
-                : r.state === "Pending"
-                  ? act("approve", "Approve") + act("decline", "Decline")
-                  : "";
+              ? act("block", "Block")
+              : r.state === "Blocked" ? act("release", "Unblock") : "";
           return (
             "<article><b>" +
             clock(r.hour) +
@@ -217,13 +213,10 @@ function ownerDesk(index, date) {
     if (!action) return;
     const r = visible[index];
     change(
-      { action, hour: r.hour, requestId: r.reference },
+      { action, hour: r.hour, endHour:r.hour+1, reason:"Walk-in" },
       {
-        release: "Open this hour for instant reservations",
-        close:
-          "Remove instant availability (players may still request this time)",
-        approve: "Approve booking",
-        decline: "Decline request",
+        release: "Remove this block",
+        block: "Block this hour for an offline booking",
       }[action] +
         " · " +
         date +
@@ -241,19 +234,12 @@ function ownerDesk(index, date) {
         .map((h) => '<option value="' + h + '">' + clock(h) + "</option>")
         .join("");
     start.innerHTML = options(hours.slice(first));
-    const update = () => {
-      const opening = mode.value === "range";
-      el("#deskApply").textContent = opening ? "Open slots" : "Block hours";
-      el("#deskHint").textContent = opening
-        ? "Only unscheduled hours will open."
-        : "Blocks new reservations and declines pending requests for these hours. Confirmed bookings stay intact.";
-    };
+    el("#deskHint").textContent = "Published hours are automatically available. Blocks protect offline bookings and leave confirmed reservations intact.";
     start.onchange = () => {
       end.innerHTML = options([...hours, 24].filter((h) => h > +start.value));
     };
     start.onchange();
-    mode.onchange = update;
-    update();
+
     import("/hours.js?v=" + currentBuild).then(({ requestHours }) => {
       const h = requestHours(venue.hours, date).find((h) => h >= first);
       if (
@@ -272,7 +258,7 @@ function ownerDesk(index, date) {
       }
       change(
         {
-          action: mode.value === "range" ? "range" : "block",
+          action: "block",
           reason: mode.value,
           hour: +start.value,
           endHour: +end.value,

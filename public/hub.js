@@ -1323,7 +1323,7 @@ const hub = (() => {
     return rank(v).next
       ? "Next · " + safe(rank(v).next.slice(0, 16)) + " IST"
       : loaded
-        ? "No open slots"
+        ? "View available times"
         : "Check availability";
   }
   function record(b, owner) {
