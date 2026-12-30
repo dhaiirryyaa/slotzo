@@ -299,14 +299,14 @@ const hub = (() => {
       .join("");
   }
   function reports() {
-    popup(
-      "<h2>Admin</h2><p>" +
+    const platform="<p>" +
         Object.entries(state.stats)
           .map(([k, v]) => k + " · " + v)
           .join("<br>") +
         "<br>" +
         state.metrics.map((m) => safe(m.event) + " · " + m.hits).join("<br>") +
-        "</p><h3>Listings</h3>" +
+        "</p>"
+    const venues="<h3>Published listings</h3>" +
         btn("New venue", "dlg.close();editVenue()") +
         adminListings
           .map(
@@ -320,8 +320,8 @@ const hub = (() => {
                 "hub.manage('unpublish'," + i + ")",
               ),
           )
-          .join("") +
-        '<h3>Schedule a venue offer</h3><form onsubmit="event.preventDefault();hub.manage(\'promo\',0,this)"><label>Venue<select required name="venue">' +
+          .join("")
+    const offersPanel='<h3>Schedule a venue offer</h3><form onsubmit="event.preventDefault();hub.manage(\'promo\',0,this)"><label>Venue<select required name="venue">' +
         adminListings
           .map(
             (v) => '<option value="' + v.id + '">' + safe(v.name) + "</option>",
@@ -341,8 +341,8 @@ const hub = (() => {
               "hub.manage('removePromo'," + i + ")",
             ),
           )
-          .join("") +
-        "<h2>Payment follow-up</h2>" +
+          .join("")
+    const followup="<h2>Payment follow-up</h2>" +
         ((state.payments||[]).map(p=>'<p>'+safe(p.name)+' · ₹'+p.amount+' · '+safe(p.status==='confirmed'?'Transfer '+p.transfer:'Refund '+p.status)+'<br><code>'+safe(p.id)+'</code></p>').join('')||'<p>No flagged checkouts.</p>')+
         "<h2>Account deletion requests</h2>" +
         ((state.deletions||[]).map(d=>'<p>'+safe(d.requested_at.slice(0,10))+' · <code>'+safe(d.account)+'</code></p>').join('')||'<p>No pending requests.</p>')+
@@ -356,8 +356,9 @@ const hub = (() => {
               btn("Reply & resolve", "hub.resolve(" + i + ",true)") +
               btn("Resolve", "hub.resolve(" + i + ")"),
           )
-          .join("") || "All clear"),
-    );
+          .join("") || "All clear")
+    renderAdmin(venues,offersPanel,followup+ "<h3>Platform activity</h3>"+platform)
+
   }
   async function resolve(i,respond=false) {
     const reply=respond?prompt("Reply to the reporter in SlotZo notifications (up to 500 characters)")?.trim():""

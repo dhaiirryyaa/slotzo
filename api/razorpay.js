@@ -1,3 +1,4 @@
+import {recordTransfer} from '../lib/route.js'
 import {settle,initInstant} from '../lib/instant.js'
 import {database} from '../lib/session.js'
 import {payment,paymentMode} from '../lib/payments.js'
@@ -22,6 +23,11 @@ export default async function handler(req,res){
  if(!timingSafeEqual(expected,Buffer.from(signature,'hex')))return res.status(401).end()
  try{
   const event=JSON.parse(raw)
+  if(['transfer.processed','transfer.failed'].includes(event.event)){
+    const sql=await database()
+    await recordTransfer((s,args)=>sql.unsafe(s,args),event)
+    return res.status(204).end()
+  }
   if(!['payment_link.paid','payment_link.cancelled','payment_link.expired'].includes(event.event))return res.status(204).end()
   const id=event.payload.payment_link.entity.id
   const sql=await database()

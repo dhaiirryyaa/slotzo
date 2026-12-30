@@ -1,0 +1,51 @@
+#contentDialog:has(.szAdmin){width:min(1120px,96vw);max-height:94dvh;padding:0;background:var(--bg);border-radius:26px}
+#contentDialog:has(.szAdmin)>.close{display:none}
+.szAdmin .admClose{border-radius:50%;position:absolute;display:grid;place-items:center;right:15px;top:15px;z-index:5;background:#ffffff25;color:white;width:36px;height:36px;opacity:1}
+.szAdmin{font-variant-numeric:tabular-nums;color:var(--ink);text-align:left}
+.szAdmin [hidden]{display:none!important}
+.szAdmin header{padding:28px 32px 24px;background:radial-gradient(ellipse at 95% 110%,#245648,transparent 60%),#101a28;color:white}
+.szAdmin header small{font-size:11px;font-weight:800;letter-spacing:.18em;color:#bef65a}
+.szAdmin header h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.045em;margin:6px 0 0}
+.adminTabs,.adminBar,.adminFilters,.adminBar label{display:flex;align-items:center;gap:10px}
+.adminTabs{padding:10px 24px;overflow:auto;border-bottom:1px solid var(--line);background:var(--panel)}
+.adminTabs button{background:transparent;color:var(--muted);padding:10px 16px;font-weight:750;border-radius:22px;font-size:14px}
+.adminTabs button[aria-pressed=true]{background:#c0f858;color:#122519}
+.szAdmin>section{padding:20px 28px 32px}
+.adminBar{justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.adminBar label{margin:0;color:var(--muted);font-size:13px}
+.adminBar select,.adminFilters select,.adminFilters input{margin:0;width:auto;min-width:0;padding:10px;font-size:14px}
+.adminFilters input{flex:1}
+.adminBar h3{margin:0;font-size:20px;letter-spacing:-.04em}
+.admCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 26px}
+.admCards article,#admBreakdown,.admTools{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.admTools{margin:18px;overflow-wrap:anywhere}
+.admTools button{margin:4px}
+.admCards article{display:grid;gap:6px;font-size:13px;font-weight:700}
+.admCards svg{width:21px;color:#238568;margin-bottom:8px}
+.admCards strong{font-size:clamp(21px,2.2vw,32px);letter-spacing:-.045em;overflow-wrap:anywhere}
+.szAdmin section small,.admNote{display:block;color:var(--muted);font-size:12px;line-height:1.55}
+.admCards article:last-child{background:linear-gradient(135deg,#102137,#114638);color:white}
+.admCards article:last-child :is(svg,strong){color:#c1fa45}
+.admCards article:last-child small{color:#d2dfde}
+.admLine{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.admLine>*:not(:first-child){text-align:right}
+.admHead{border:0;color:var(--muted);font-weight:750;font-size:12px}
+.admLine meter{display:block;width:80%;height:7px;margin:6px 0 0 auto}
+.admLine b{display:inline-block;background:#e4f9d5;color:#165733;padding:6px 10px;border-radius:10px}
+.admNote{border-top:1px solid var(--line);padding-top:14px;margin:0}
+@media(max-width:760px){
+ .szAdmin header,.szAdmin>section,#admBreakdown{padding:14px}
+ .adminTabs{padding:8px;gap:2px}
+ .adminTabs button{padding:9px;font-size:12px}
+ .admCards{grid-template-columns:1fr 1fr;gap:8px}
+ .admCards article{padding:12px;font-size:12px}
+ .admLine{grid-template-columns:1fr 1fr}
+ .admLine>div{grid-column:1/-1}
+ .admLine>*:not(:first-child){text-align:left}
+ .admLine span:before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+ .admHead,.admLine meter{display:none}
+ .adminFilters{flex-wrap:wrap;margin-bottom:14px}
+ .adminFilters input{flex-basis:100%}
+ .adminBar h3{font-size:16px}
+ .adminBar .chip{font-size:12px;padding:8px}
+}

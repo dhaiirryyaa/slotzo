@@ -1,3 +1,4 @@
+import {overview} from '../lib/overview.js'
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
 import {initArena,arena,venueHighlights} from '../lib/arena.js'
@@ -38,6 +39,11 @@ export default async function handler(req,res){
       return res.status(status).json(result)
     }
     if(!directory&&!photo)await (calendarReady??=initCalendar(query).then(()=>initInstant(query)).catch(err=>{calendarReady=null;throw err}))
+    if(req.query.view==='overview'){
+      if(req.method!=='GET'||playerApp(req))return res.status(403).json({})
+      const [code,result]=await overview(query,owner,req.query.period)
+      return res.status(code).json(result)
+    }
     if(availability){
       const [code,result]=await openHours(query,req.query)
       return res.status(code).json(result)
