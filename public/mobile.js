@@ -6,19 +6,12 @@ window.slotzoToast=(msg,err=false)=>{
   setTimeout(()=>t.remove(),3800);
 };
 window.showCheckinPass=(name,date,hour,ref,amount,paid)=>{
-  const code=String(ref||"SLOTZO").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();
-  const bars=Array.from({length:28},(_,i)=>{
-    const h=i%3===0?44:34;
-    const w=((code.charCodeAt(i%code.length)+i*7)%3===0)?3:1.5;
-    return `<rect x="${8+i*7}" y="6" width="${w}" height="${h}" fill="#101829"/>`;
-  }).join("");
   popup(`<div class="szTicket">
     <small>SLOTZO CHECK-IN PASS</small>
     <h2>${safe(name)}</h2>
     <p>${safe(date)} · ${String(hour).padStart(2,"0")}:00 IST<br>₹${Number(amount||0).toLocaleString("en-IN")} · ${paid?"Paid online":"Pay at venue"}</p>
-    <div class="szBarcode"><svg viewBox="0 0 212 56" width="212" height="56" aria-label="Check-in barcode">${bars}</svg></div>
-    <code>REF #${safe(code.slice(0,10))}</code>
-    <small>Show this pass at the venue reception 15 minutes before play.</small>
+    <code style="overflow-wrap:anywhere">${safe(ref)}</code>
+    <small>Show this booking ID at reception for verification.</small>
   </div>`);
 };
 function haversineKm(a,b,c,d){
@@ -212,6 +205,17 @@ async function mobileHome(){
       return
     }
   }
+  const link=new URL(location.href)
+  if(document.body.dataset.website&&link.searchParams.has('venue')&&!link.searchParams.has('login')){
+    const index=data.findIndex(v=>v.id===link.searchParams.get('venue'))
+    const date=link.searchParams.get('date')
+    history.replaceState(null,'','/')
+    if(index>=0){
+      const valid=date>=day()&&date<=day(365)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date
+      return mobileSchedule(index,valid?date:day())
+    }
+    root.querySelector('.search').insertAdjacentHTML('beforebegin','<p role="status">This venue is unavailable. Explore other venues below.</p>')
+  }
   db.savedListings??=[]
   let searchTimer
   root.querySelector('input').oninput=e=>{
@@ -332,7 +336,7 @@ function bookingWeek(index,date){
  const first=Math.max(0,Math.min(359,Math.round((Date.parse(date)-Date.parse(day()))/86400000)-2))
  return '<div class="bookingWeek" aria-label="Select day">'+Array.from({length:7},(_,i)=>{
    const d=day(first+i),name=d===day()?'Today':new Date(d+'T12:00:00Z').toLocaleDateString('en-IN',{weekday:'short',timeZone:'Asia/Kolkata'})
-   return '<button aria-pressed="'+(date===d)+'" onclick="mobileSchedule('+index+',&quot;'+d+'&quot;)">'+name+'<strong>'+d.slice(-2)+'</strong></button>'
+   return '<button aria-pressed="'+(date===d)+'" onclick="mobileSchedule('+index+',&quot;'+d+'&quot;)">'+name+'<strong>'+d.slice(-2)+'</strong><span>'+new Date(d+'T12:00Z').toLocaleDateString('en-IN',{month:'short',timeZone:'Asia/Kolkata'})+'</span></button>'
  }).join('')+'</div>'
 }
 async function mobileBookings(owner){
@@ -342,7 +346,7 @@ async function mobileBookings(owner){
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{
   const args=`'${b.venue}','${b.day}',${b.hour}`
-  let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)+(b.reference?btn('Check-in pass',`showCheckinPass(${JSON.stringify(b.name)},${JSON.stringify(b.day)},${b.hour},${JSON.stringify(b.reference)},${b.amount},${Boolean(b.paid)})`,'chip'):'')
+  let controls=btn(b.paid?'Payment receipt':'Reservation details',`hub.receipt(${owner},${args})`)+(b.reference&&b.paid?btn('Check-in pass',escapeText('showCheckinPass(...'+JSON.stringify([b.name,b.day,b.hour,b.reference,b.amount,true])+')'),'chip'):'')
   if(!owner&&!b.paid){
    if(mode==="live")controls+=btn((b.pending?'Resume checkout':'Pay ₹'+b.amount)+' via Razorpay',`checkout('pay',${args})`,'cta')
    else controls+='<p>Payment due · Arrange payment with the venue.</p>'
@@ -379,30 +383,43 @@ function checkoutCards(items){
 }
 async function instantPay(body){
  const key=generation
+ const request=Symbol()
+ instantPay.current=request
  popup('<h2>Checking payment…</h2>')
  try{
    const r=await mobileApi('?view=payment',body)
-   if(key!==generation||!dlg.open)return
+   if(key!==generation||!dlg.open||request!==instantPay.current)return
    const id=r.id||body.id
    const messages={confirmed:'Payment verified. Your booking is confirmed.',closed:'Checkout closed. No slot was booked.',refunding:'Slot unavailable. Your full refund has been initiated.',refunded:'Slot unavailable. Razorpay processed your full refund.',failed:'Refund needs attention. Contact support with checkout ID '+id}
    if(messages[r.status])popup('<h2>'+safe(messages[r.status])+'</h2>'+btn('View bookings','dlg.close()'))
    else{
      const url=new URL(r.url)
      if(url.protocol!=='https:'||!['rzp.io','rzp.in','razorpay.com'].includes(url.host))throw Error('Unexpected checkout address.')
-     popup('<h2>Complete payment</h2><p>Return here after paying to verify your slot. If the app closes, open Bookings to check your payment.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a>'+btn('Check payment',"instantPay({action:'check',id:'"+id+"'})"))
+     popup('<h2>Complete payment</h2>'+(Number.isFinite(r.amount)?'<div class="venueDue"><strong>Total due · ₹'+r.amount+'</strong></div>':'')+'<p>Return here after paying to verify your slot. If the app closes, open Bookings to check your payment.</p><a class="chip active" href="'+safe(url.href)+'" '+(androidShell?'':'target="_blank" rel="noopener noreferrer"')+'>Open Razorpay</a>'+btn('Check payment',"instantPay({action:'check',id:'"+id+"'})"))
+     // Only resume a checkout the player actually opened. Focus and visibility
+     // often fire together when Android returns from the payment browser.
+     const link=dlg.querySelector('a')
+     link.onclick=()=>{link.dataset.checkout=id}
    }
    hub.invalidate();analyticsData.clear()
    mobileTab(2)
  }catch(e){
-   if(key===generation&&dlg.open)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
+   if(key===generation&&dlg.open&&request===instantPay.current)popup('<h2>Checkout unavailable</h2><p>'+safe(e.message)+'</p>'+btn('Check bookings','dlg.close();mobileTab(2)'))
  }
 }
+function resumeCheckout(){
+ if(document.hidden||!dlg.open)return
+ const link=dlg.querySelector('a[data-checkout]')
+ if(link)instantPay({action:'check',id:link.dataset.checkout})
+}
+window.addEventListener('focus',resumeCheckout)
+document.addEventListener('visibilitychange',resumeCheckout)
 async function showHighlights(v,target){
  try{
    const {offers=[],media=[]}=await mobileApi('?view=highlights&venue='+encodeURIComponent(v.id))
    if(!target.isConnected)return
    const announcements=offers.map(o=>'<article class="panel"><small>'+safe(o.kind)+' · Through '+safe(o.ends)+'</small><h3>'+safe(o.title)+'</h3><p>'+safe(o.details)+'</p>'+
-     (o.percent?'<strong>'+o.percent+'% off at venue'+(o.code?' · '+safe(o.code):'')+'</strong><p>Ask the venue about redemption before paying. Online prices stay the same.</p>':'')+'</article>').join('')
+     (o.percent?'<strong>'+o.percent+'% off at venue'+(o.code?' · '+safe(o.code):'')+'</strong><p>'+(o.kind==='Offer'&&o.code?'Enter the code at checkout for eligible dates.':'Ask the venue about redemption before paying.')+'</p>':'')+'</article>').join('')
    const links=media.map(m=>{
      const url=new URL(m.url)
      if(url.protocol!=='https:')return ''
@@ -421,7 +438,32 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
  if(mobileIndex===3)return ownerDesk(index,date)
  if(!player.guest)hub.visit(v.id)
  const courts=sameCourts(v)
- root.innerHTML=btn('← Back','mobileTab(mobileIndex)')+'<section class="slotPicker"><small>'+safe(v.sport)+'</small><h2>'+safe(v.name)+'</h2><p>'+safe(v.address)+' · '+safe(v.hours)+'</p><div class="slotHead"><h3>Select slots</h3><input aria-label="Date (IST)" type="date" min="'+day()+'" max="'+day(365)+'" value="'+date+'"></div>'+bookingWeek(index,date)+'<div id="stream">'+rally+'</div><div id="venueHighlights"></div><details><summary>Venue information</summary>'+venueGallery(v,index)+hub.details(v)+venueContact(v)+'</details></section>'
+ if(!root.querySelector('.slotPicker')){
+   root.scrollTop=0
+   window.scrollTo(0,0)
+ }
+ root.innerHTML=`
+  <section class="slotPicker">
+   <div class="slotHead">${btn('← Back','mobileTab(mobileIndex)')}<button class="chip" id="shareCourt">Share venue ↗</button></div>
+   <div class="venueIntro">${venueGallery(v,index)}
+    <div><small>${safe(v.sport)}</small><h2>${safe(v.name)}</h2>
+    <p>${safe(v.address)}</p><strong>${safe(v.hours)}</strong></div>
+   </div>
+   <div class="slotHead"><h3>Select slots</h3><input aria-label="Date (IST)" type="date" min="${day()}" max="${day(365)}" value="${date}"></div>
+   ${bookingWeek(index,date)}
+   <div id="stream">${rally}</div><div id="venueHighlights"></div>
+   <details><summary>Venue information</summary>${hub.details(v)}${venueContact(v)}</details>
+  </section>`
+ root.querySelector('#shareCourt').onclick=async()=>{
+   const url='https://slotzo.in/?'+new URLSearchParams({venue:v.id,date})
+   try{
+     if(navigator.share)return await navigator.share({title:v.name,url})
+     await navigator.clipboard.writeText(url)
+     if(key===generation)root.querySelector('#shareCourt').textContent='Link copied ✓'
+   }catch(e){
+     if(e.name!=='AbortError'&&key===generation)popup('<h2>Share venue</h2><input aria-label="Venue link" readonly onclick="this.select()" value="'+safe(url)+'">')
+   }
+ }
  root.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid)mobileSchedule(index,e.target.value)}
  showHighlights(v,root.querySelector('#venueHighlights'))
  const stream=root.querySelector('#stream')
@@ -437,7 +479,7 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
    options=cards.flatMap(c=>(c.info?.packages?.length?c.info.packages:[{price:c.price}]).map(p=>({c,p})))
    const pos=stream.querySelector('.timeRail')?.scrollLeft
    stream.innerHTML='<div class="slotHead"><h3>Start time</h3><small>60 min · IST</small></div><p>Online booking closes 16 minutes before play.</p>'+
-    (times.length?'<div class="timeRail">'+times.map(h=>'<button data-hour="'+h+'" aria-pressed="'+(selected===h)+'">'+clock(h)+'</button>').join('')+'</div>':'<p>No bookable slots. Choose another date or contact the venue.</p>')+
+    (times.length?'<div class="timeRail">'+times.map(h=>'<button data-hour="'+h+'" aria-pressed="'+(selected===h)+'">'+clock(h)+'</button>').join('')+'</div>':'<p>No bookable slots on this date.</p>'+(date<day(365)?'<button class="chip active" data-next>Check next day →</button>':''))+
     (options.length?'<h3>'+(options.some(o=>o.p.name)?'Choose a package':'Choose a court')+'</h3><div class="slotCards">'+options.map(({c,p},i)=>
      '<button data-option="'+i+'" aria-pressed="'+(choice===c.id+(p.name||''))+'"><span>▥</span><strong>'+safe(p.name||c.info?.court||c.sport)+'</strong><small>'+safe([p.name&&c.info?.court,clock(selected)+' – '+clock(selected+1)].filter(Boolean).join(' · '))+'</small><b>₹'+p.price+'</b></button>').join('')+'</div>':times.length?'<p>That time is no longer available. Choose another start time.</p>':'')
    const rail=stream.querySelector('.timeRail')
@@ -446,6 +488,7 @@ function mobileSchedule(index,date=day(),selected=null,preferred=''){
  stream.onclick=e=>{
    const b=e.target.closest('button')
    if(!b)return
+   if(b.hasAttribute('data-next'))return mobileSchedule(index,new Date(Date.parse(date)+86400000).toISOString().slice(0,10))
    if(b.dataset.hour){selected=Number(b.dataset.hour);choice='';render();return}
    const {c,p}=options[b.dataset.option]
    choice=c.id+(p.name||'')

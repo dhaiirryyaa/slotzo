@@ -1,3 +1,4 @@
+import {initArena} from '../lib/arena.js'
 import {horizon} from '../lib/horizon.js'
 import {dispatch} from '../lib/route.js'
 import {PGlite} from '@electric-sql/pglite'
@@ -74,5 +75,14 @@ assert.equal((await snapshot()).available,before.available-2)
 await send();assert.equal(sends,1)
 assert.equal((await q('select * from slotzo_private.calendar where player is not null')).length,1)
 console.log('Simulation',bps/100+'%',{venue:500-bps/20,commission:bps/20,refund:500,sends,refunds})
+await initArena(q)
+await q(`INSERT INTO slotzo_private.venue_offers(venue,owner,kind,title,start_date,end_date,code,percent)
+ VALUES($1,$2,'Offer','Weekday',$3,$3,'PLAY',10)`,[venue,owner,day])
+const discount=code=>begin(q,user,{venue,day,hour:21,price:500,coupon:code},async(_,body)=>{
+  assert.equal(body.amount,45000)
+  return {...body,id:'plink_discount',short_url:'https://rzp.io/test'}
+})
+assert.equal((await discount('unknown'))[0],400)
+assert.equal((await discount('play'))[1].amount,450)
 await db.close()
 }
