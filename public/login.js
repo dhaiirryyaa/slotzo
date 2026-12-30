@@ -112,3 +112,35 @@ function loadGoogle(clientId){
  }
  document.head.append(script)
 }
+
+;(function(){
+  const resetToken=new URLSearchParams(location.search).get("reset");
+  if(resetToken&&/^[a-f0-9]{48}$/.test(resetToken)&&form){
+    form.innerHTML="<h1>Set new password</h1><p>Enter a new password (8+ characters).</p><label>New password<input required type=\"password\" name=\"newpass\" minlength=\"8\" maxlength=\"100\"></label><div role=\"alert\" id=\"notice\"></div><button class=\"enter\">Save new password</button>";
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const box=form.querySelector("#notice");
+      try{
+        await authRequest({action:"confirmReset",token:resetToken,password:form.elements.newpass.value});
+        box.style.color="#166534"; box.textContent="Password updated! Redirecting to sign in…";
+        setTimeout(()=>location.replace(location.pathname),1200);
+      }catch(err){box.textContent=err.message}
+    };
+    return;
+  }
+  const sw=form?.querySelector(".switch");
+  if(sw&&!form.querySelector("#forgotPwdBtn")){
+    const b=document.createElement("button");
+    b.type="button"; b.id="forgotPwdBtn";
+    b.style.cssText="display:block;margin:10px auto 0;font-size:13px;text-decoration:underline;color:#475569";
+    b.textContent="Forgot password?";
+    b.onclick=async()=>{
+      const u=(form.elements.username?.value||"").trim().toLowerCase();
+      if(!u){noticeBox.textContent="Enter your username above, then tap Forgot password?";return}
+      noticeBox.textContent="Sending reset link…";
+      try{const r=await authRequest({action:"requestReset",username:u});noticeBox.style.color="#166534";noticeBox.textContent=r.message||"Check your email."}
+      catch(err){noticeBox.style.color="";noticeBox.textContent=err.message}
+    };
+    sw.after(b);
+  }
+})();

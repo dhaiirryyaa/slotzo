@@ -3,6 +3,8 @@ import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outs
 import {initProfile,profile} from '../lib/profile.js'
 import {initArena,arena,venueHighlights} from '../lib/arena.js'
 import {initPlans,plans} from '../lib/plans.js'
+import {initWallet,wallet} from '../lib/wallet.js'
+let walletReady
 let arenaReady,plansReady
 let profileReady
 import {surveys,initSurveys} from "../lib/surveys.js"
@@ -64,6 +66,11 @@ export default async function handler(req,res){
     if(req.query.view==='arena'){
       await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
       const [status,result]=await arena(query,owner,req.method,req.method==='GET'?req.query:req.body||{})
+      return res.status(status).json(result)
+    }
+    if(req.query.view==='wallet'){
+      await (walletReady??=initWallet(query).catch(err=>{walletReady=null;throw err}))
+      const [status,result]=await wallet(query,user,req.method,req.method==='GET'?req.query:req.body||{})
       return res.status(status).json(result)
     }
     if(req.query.view==='plans'){

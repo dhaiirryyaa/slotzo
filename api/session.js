@@ -1,4 +1,6 @@
 import {rememberGoogle} from '../lib/profile.js'
+import {initResets,requestPasswordReset,confirmPasswordReset} from '../lib/reset.js'
+let resetsReady
 
 import {initVenues,venues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
@@ -28,6 +30,14 @@ export default async function handler(req,res){
   const sql=await database()
   const {action,password,credential}=req.body||{}
   let username=req.body?.username,account
+  if(action==='requestReset'||action==='confirmReset'){
+    const query=(q,args=[])=>sql.unsafe(q,args)
+    await (resetsReady??=initResets(query).catch(e=>{resetsReady=null;throw e}))
+    const [code,out]=action==='requestReset'
+      ?await requestPasswordReset(query,req.body?.username)
+      :await confirmPasswordReset(query,req.body?.token,req.body?.password)
+    return res.status(code).json(out)
+  }
   if(action==='requestDeletion'){
     const player=await session(req)
     if(!player)return fail(401,'Sign in again to request deletion.')

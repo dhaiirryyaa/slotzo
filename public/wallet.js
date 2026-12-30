@@ -1,0 +1,97 @@
+const slotzoWallet = (() => {
+  const api = (qs = "", body) => mobileApi("?view=wallet" + qs, body);
+
+  function mount() {
+    if (window.player?.guest || ownerLogin) return;
+    const card = document.createElement("section");
+    card.className = "szWalletCard";
+    card.innerHTML = "<p class='szWalletMuted'>Loading wallet…</p>";
+    const profileCard = root.querySelector(".playerIdentity");
+    if (profileCard) profileCard.insertAdjacentElement("afterend", card);
+    else root.append(card);
+
+    async function load() {
+      try {
+        const w = await api();
+        const refMsg =
+          "Join me on SlotZo and get ₹" +
+          w.referral_bonus +
+          " play credits! Use code " +
+          w.referral_code +
+          " on https://slotzo.in";
+        card.innerHTML = `
+          <div class="szWalletTop">
+            <div>
+              <small>SLOTZO WALLET · PLAY CREDITS</small>
+              <h2>₹${Number(w.balance).toLocaleString("en-IN")}</h2>
+            </div>
+            <span class="szWalletBadge">${w.referral_count} referrals</span>
+          </div>
+          <div class="szRefStrip">
+            <div>
+              <small>Refer a friend · earn ₹${w.referral_bonus} each</small>
+              <code>${safe(w.referral_code)}</code>
+            </div>
+            <div class="szRefBtns">
+              <button type="button" class="chip" id="szCopyRef">Copy</button>
+              <a class="chip active" href="https://wa.me/?text=${encodeURIComponent(refMsg)}" target="_blank" rel="noopener noreferrer">Share ↗</a>
+            </div>
+          </div>
+          <form id="szApplyRefForm" class="szRefForm">
+            <input name="code" placeholder="Have a friend's code? (SLOTZO-...)" maxlength="16" style="text-transform:uppercase">
+            <button type="submit" class="chip">Apply</button>
+          </form>
+          <details class="szWalletDetails">
+            <summary>Cancellation &amp; refund slabs</summary>
+            <div class="szSlabs">
+              ${w.slabs
+                .map(
+                  (s) =>
+                    `<div><span>${safe(s.window)}</span><strong>${s.percent}% credit</strong></div>`,
+                )
+                .join("")}
+            </div>
+          </details>
+          <details class="szWalletDetails">
+            <summary>Wallet activity (${w.ledger.length})</summary>
+            <div class="szLedger">
+              ${
+                w.ledger
+                  .map(
+                    (l) => `<div class="szLedgerRow">
+                      <div><strong>${safe(l.note || l.kind)}</strong><small>${safe(String(l.created_at).slice(0, 10))}</small></div>
+                      <span class="${l.amount >= 0 ? "pos" : "neg"}">${l.amount >= 0 ? "+" : ""}₹${l.amount}</span>
+                    </div>`,
+                  )
+                  .join("") || '<p class="szWalletMuted">No wallet transactions yet.</p>'
+              }
+            </div>
+          </details>
+        `;
+        card.querySelector("#szCopyRef").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(w.referral_code);
+            slotzoToast("Referral code copied!");
+          } catch {}
+        };
+        card.querySelector("#szApplyRefForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const code = e.target.elements.code.value.trim().toUpperCase();
+          if (!code) return;
+          try {
+            const res = await api("", { action: "applyReferral", code });
+            slotzoToast("₹" + res.bonus + " referral credit added!");
+            load();
+          } catch (err) {
+            slotzoToast(err.message, true);
+          }
+        };
+      } catch {
+        card.innerHTML = "<p class='szWalletMuted'>Wallet temporarily unavailable.</p>";
+      }
+    }
+    load();
+  }
+
+  return { mount };
+})();

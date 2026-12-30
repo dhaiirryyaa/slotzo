@@ -1,4 +1,4 @@
-const CACHE = 'slotzo-shell-v3';
+const CACHE = 'slotzo-shell-v4';
 const SHELL = [
   '/',
   '/index.html',
