@@ -4,15 +4,17 @@ import {initVenues,venues} from '../lib/venues.js'
 import {database,session,cookie,digest,setSession} from '../lib/session.js'
 import {OAuth2Client} from 'google-auth-library'
 import {randomBytes} from 'node:crypto'
-import {sameOrigin,clientIp} from '../lib/security.js'
+import {sameOrigin,clientIp,playerApp} from '../lib/security.js'
 let venueReady
-async function accountInfo(player){
+const ownerNotice='Venue accounts are available on slotzo.in in your browser. Sign in here with a player account.'
+async function accountInfo(player,app=false){
   if(!player)return {googleClientId:process.env.GOOGLE_CLIENT_ID}
   const sql=await database()
   const query=(q,args=[])=>sql.unsafe(q,args)
   venueReady??=initVenues(query).catch(error=>{venueReady=null;throw error})
   await venueReady
   const [,owned]=await venues(query,player.account,'GET')
+  if(app&&owned.length)return {ownerOnly:true,googleClientId:process.env.GOOGLE_CLIENT_ID}
   return {...player,partner:owned.length>0,owned}
 }
 const googleClient=new OAuth2Client()
@@ -21,7 +23,7 @@ export default async function handler(req,res){
  const fail=(code,error)=>res.status(code).json({error})
  try{
   if(req.method==='GET'&&req.query?.android==='1')return res.json({googleClientId:process.env.GOOGLE_CLIENT_ID})
-  if(req.method==='GET')return res.json(await accountInfo(await session(req)))
+  if(req.method==='GET')return res.json(await accountInfo(await session(req),playerApp(req)))
   if(req.method!=='POST'||req.headers['x-slotzo']!=='1'||!sameOrigin(req))return fail(403,'Invalid request origin.')
   const sql=await database()
   const {action,password,credential}=req.body||{}
@@ -75,6 +77,7 @@ export default async function handler(req,res){
     account=player.id
     await rememberGoogle((q,args=[])=>sql.unsafe(q,args),account,identity)
     if(action==='mobileGoogle'){
+      if((await accountInfo({account},true)).ownerOnly)return fail(403,ownerNotice)
       const code=randomBytes(32).toString('hex')
       await sql`delete from slotzo_private.mobile_codes where expires<=now()`
       await sql`insert into slotzo_private.mobile_codes values(${digest(code)},${challenge},${account},now()+interval '2 minutes')`
@@ -97,11 +100,14 @@ export default async function handler(req,res){
   account=signup?data.id:data.user.id
   }
   if(!account)throw Error()
-  const token=setSession(res)
+  const app=playerApp(req,false)
+  const info=await accountInfo({account,username},app)
+  if(info.ownerOnly)return fail(403,ownerNotice)
+  const token=setSession(res,false,app)
   await sql.begin(async tx=>{
     await tx`delete from slotzo_private.sessions where expires<now() or token=${digest(req.cookies?.[cookie]||'')}`
     await tx`insert into slotzo_private.sessions values(${token},${account},${username},now()+interval '7 days')`
   })
-  return res.json(await accountInfo({account,username}))
+  return res.json(info)
  }catch{return fail(503,'Sign-in service unavailable. Please try again shortly.')}
 }

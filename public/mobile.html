@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="preload" href="app.js" as="script">
     <script>
-      window.startSession=fetch('/api/session',{cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
+      window.startSession=fetch('/api/session',{headers:{'X-Slotzo-Client':'player'},cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(12000):undefined})
         .then(response=>response.ok?response.json():null).catch(()=>null)
     </script>
     <script async src="facts.js"></script>
@@ -38,5 +38,5 @@
     </div>
 <main></main><nav></nav></div>
 <dialog id="contentDialog"><button class="close circle" aria-label="Close" onclick="this.closest('dialog').close()">✕</button><section></section></dialog>
-<script src="lucide.js"></script><script src="venues.js"></script><script src="hub.js"></script><link rel="stylesheet" href="surveys.css"><script src="profile.js"></script><script src="surveys.js"></script><link rel="stylesheet" href="desk.css"><script src="desk.js"></script><script src="mobile.js"></script><script src="login.js"></script>
+<script src="lucide.js"></script><script src="venues.js"></script><script src="hub.js"></script><link rel="stylesheet" href="surveys.css"><script src="profile.js"></script><script src="surveys.js"></script><script src="mobile.js"></script><script src="login.js"></script>
 </body></html>

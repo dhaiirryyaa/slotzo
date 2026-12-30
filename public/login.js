@@ -20,6 +20,14 @@ if(website&&!guestBrowse){
  }
 }
 function enterSite(player){
+ if((player.ownerOnly||player.partner)&&(!website||navigator.userAgent.includes('SlotZoAndroid/')||player.ownerOnly)){
+   noticeBox.textContent='Venue accounts are available on slotzo.in in your browser. Use a player account here.'
+   document.body.classList.remove('checkingSession')
+   document.querySelector('.launchMark')?.remove()
+   submit.disabled=false
+   if(player.googleClientId)loadGoogle(player.googleClientId)
+   return
+ }
  if(!player.account&&guestBrowse){
    player={guest:true,account:'guest',username:'Guest'}
    document.body.classList.add('browsing')
@@ -81,7 +89,7 @@ function loadGoogle(clientId){
   button.style.cssText='display:block;text-align:center;margin-bottom:16px'
   button.href='slotzo://google/player'
   button.textContent='Continue with Google'
-  button.onclick=()=>{button.href='slotzo://google/'+(ownerLogin?'owner':'player')}
+
   form.querySelector('label').before(button)
   return
  }

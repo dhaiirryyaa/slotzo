@@ -1,7 +1,7 @@
 const androidShell=navigator.userAgent.includes('SlotZoAndroid/')
 if(androidShell)document.body.classList.add('androidShell')
 const playerPath=location.pathname==='/mobile.html'?'/mobile.html':'/'
-let ownerLogin=playerPath==='/'&&new URLSearchParams(location.search).get('owner')==='1'
+let ownerLogin=!androidShell&&playerPath==='/'&&new URLSearchParams(location.search).get('owner')==='1'
 if(ownerLogin){
  const city=document.querySelector('#city')
  if(city)city.textContent='Venue management'
@@ -12,6 +12,7 @@ if(ownerLogin){
 }
 let tabsForApp=ownerLogin?[3]:[0,5,6,7,8]
 function activatePartner(){
+ if(androidShell||playerPath!=="/")return
  if(!window.player.partner){
    try{localStorage.setItem('slotzo:partner-change',window.player.account)}catch{}
  }
@@ -122,7 +123,7 @@ function mobileTab(i){
  paint()
 }
 function partnerLink(){
- if(playerPath!=='/')return ''
+ if(androidShell||playerPath!=='/')return ''
  if(player.partner)return ''
  return ownerLogin?'<a class="chip active wideBtn" href="'+playerPath+'">Back to player home →</a>':'<a class="chip active wideBtn" href="'+playerPath+'?owner=1">Partner with us →</a>'
 }

@@ -5,7 +5,7 @@ let surveyReady
 import {partnerStats} from '../lib/partner.js'
 import {hub,initHub} from '../lib/hub.js'
 import {session,database} from '../lib/session.js'
-import {sameOrigin} from '../lib/security.js'
+import {sameOrigin,playerApp,ownerOperation} from '../lib/security.js'
 import {initVenues,venues,readPhoto} from '../lib/venues.js'
 import {calendar,initCalendar} from '../lib/calendar.js'
 import {payment,paymentMode} from '../lib/payments.js'
@@ -15,6 +15,7 @@ export default async function handler(req,res){
   if(!['POST','GET'].includes(req.method))return res.status(405).json({})
   if(req.method==='POST'&&(!sameOrigin(req)||req.headers['x-slotzo']!=='1'))return res.status(403).json({})
   try{
+    if(playerApp(req)&&ownerOperation(req))return res.status(403).json({error:'Venue management is available on the website.'})
     const directory=req.method==='GET'&&req.query.view==='directory'
     const availability=req.method==='GET'&&req.query.view==='availability'
     const user=directory||availability?null:await session(req)
