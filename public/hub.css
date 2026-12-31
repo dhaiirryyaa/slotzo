@@ -917,3 +917,6 @@ sport-fact>span{font-size:clamp(10px,4.3cqi,16px)}
 .venueClip:empty{display:none}
 .venueClip img,.venueClip video{display:block;width:100%;max-height:340px;object-fit:contain;background:#102924;border-radius:16px}
 .venueClip figcaption{margin:8px 0;font-weight:700;overflow-wrap:anywhere}
+
+.tools .topPartnerBtn{padding:6px 12px;font-size:12px;font-weight:800;white-space:nowrap;border-radius:999px;text-decoration:none;margin-right:4px;line-height:1.2}
+@media(max-width:480px){.tools .topPartnerBtn{padding:5px 9px;font-size:11px;margin-right:2px}.tools .topPartnerBtn span{display:none}}

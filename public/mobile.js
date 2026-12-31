@@ -172,7 +172,7 @@ function venueSkeleton(){
 const rally='<span class="szRally" role="status" aria-label="Fetching details"><i></i></span><sport-fact></sport-fact>'
 async function mobileHome(){
  const key=generation
- root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed">'+venueSkeleton()+'</div>'+partnerLink()
+ root.innerHTML='<div class="search">'+icon('search')+'<input type="search" placeholder="Search sports, venues or areas" aria-label="Search venues"></div><div id="feed">'+venueSkeleton()+'</div>'
  try{
   if(androidShell&&navigator.userAgent.includes('NativeDirectory/1')){
     root.querySelector('.search').insertAdjacentHTML('afterend','<a class="nativeDirectory" href="slotzo://directory">'+icon('map-pin')+' Venue directory '+icon('arrow-up-right')+'</a>')
@@ -264,7 +264,7 @@ async function mobileApi(path,data){
 }
 async function mobileDirectory(owner){
  const key=generation
- root.innerHTML=(owner&&playerPath==='/mobile.html'?partnerLink():'')+'<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>'+venueSkeleton()+'</section>'
+ root.innerHTML='<h2>'+(owner?(player.partner?'My listings':'Partner with us'):'Listed venues')+'</h2>'+(owner?(player.partner?btn('Upcoming bookings','mobileTab(2)','cta'):'')+btn('＋ New venue','editVenue()','chip wideBtn'):'<p>Owner listings · Verify details before visiting.</p>')+'<section>'+venueSkeleton()+'</section>'
  if(owner&&player.partner){
    root.innerHTML='<div class="listingTitle">'+row('My listings',btn(icon('plus')+' New venue','editVenue()','chip active'))+'</div>'+
    '<button class="bookingBanner" onclick="mobileTab(2)">'+icon('calendar-days')+'<span>Upcoming bookings<small>View your reservation calendar</small></span>'+icon('arrow-up-right')+'</button><section class="grid">'+venueSkeleton()+'</section>'

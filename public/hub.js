@@ -51,8 +51,12 @@ const hub = (() => {
       "Getaways",
     ]),
   ];
+  const partnerTop = () =>
+    !androidShell && playerPath === "/" && !window.player?.partner && !ownerLogin
+      ? '<a class="chip active topPartnerBtn" href="/?owner=1">Partner<span> with us</span></a>'
+      : "";
   const tools = () =>
-    '<div class="tools"><button onclick="hub.settings()" class="locality">' +
+    '<div class="tools">' + partnerTop() + '<button onclick="hub.settings()" class="locality">' +
     safe(prefs.area || "Bengaluru") +
     " ▾</button>" +
     ["bell", "calendar-days", "user-round"]
