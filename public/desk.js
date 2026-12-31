@@ -319,14 +319,21 @@ function ownerDesk(index, date) {
     } else if (view === "media") {
       arenaPanel.innerHTML = `
         <h3>Media library</h3>
-        <p class="deskMuted">Publish HTTPS image or MP4 video links under Venue highlights (up to 100 items).</p>
+        <p class="deskMuted">Add photos or short videos to Venue highlights. Up to 100 items per venue.</p>
         <form id="mediaForm" class="deskArenaForm">
           <div class="pair">
             <label>Type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>
             <label>Category<input name="category" maxlength="40" value="Highlights" placeholder="Highlights"></label>
           </div>
           <label>Title<input name="title" required maxlength="80" placeholder="Evening match highlights"></label>
-          <label>HTTPS URL<input name="url" type="url" required placeholder="https://..."></label>
+          <label class="uploadZone">Upload media
+            <input type="file" required accept="image/jpeg,image/png,image/webp,video/mp4">
+            <small>JPG, PNG or WebP up to 20 MB · MP4 up to 3 MB</small>
+          </label>
+          <div class="venueClip"></div>
+          <label><input style="width:auto" type="checkbox"> Use an existing online link instead</label>
+          <label style="display:none">Direct link to a photo or MP4<input name="url" type="url" disabled required placeholder="https://..."></label>
+          <small role="status"></small>
           <button type="submit" class="cta">Publish media</button>
         </form>
         <div class="deskArenaList">
@@ -347,10 +354,64 @@ function ownerDesk(index, date) {
             </article>`).join("") || "<p class='deskEmpty'>No media published yet.</p>"}
         </div>`;
       const form = arenaPanel.querySelector("#mediaForm");
-      form.onsubmit = (e) => {
+      const picker = form.querySelector('[type=file]');
+      const linked = form.querySelector('[type=checkbox]');
+      const preview = form.querySelector('.venueClip');
+      const status = form.querySelector('[role=status]');
+      const submit = form.querySelector('[type=submit]');
+      const {kind, title, url} = form.elements;
+      let upload;
+      kind.disabled = true;
+      linked.onchange = () => {
+        picker.disabled = linked.checked;
+        picker.parentElement.style.display = linked.checked ? 'none' : '';
+        url.disabled = kind.disabled = !linked.checked;
+        url.parentElement.style.display = linked.checked ? '' : 'grid';
+        preview.hidden = linked.checked;
+        status.textContent = '';
+        if (!linked.checked && upload) kind.value = upload.kind;
+      };
+      picker.onchange = async () => {
+        upload = null;
+        preview.replaceChildren();
+        const file = picker.files[0];
+        if (!file) return;
+        submit.disabled = linked.disabled = picker.disabled = true;
+        status.textContent = 'Preparing preview…';
+        try {
+          const video = file.type === 'video/mp4';
+          if (video && file.size > 3000000) throw Error('Choose an MP4 under 3 MB or use a link.');
+          const src = video ? await new Promise((resolve,reject)=>{
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(Error('Could not read video.'));
+            reader.readAsDataURL(file);
+          }) : await shrink(file);
+          kind.value = video ? 'video' : 'image';
+          upload = {kind:kind.value, upload:src.split(',')[1]};
+          const el = document.createElement(video ? 'video' : 'img');
+          if (video) el.controls = true;
+          el.src = src;
+          preview.append(el);
+          if (!title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '').slice(0,80);
+          status.textContent = 'Ready to publish';
+        } catch (err) {
+          picker.value = '';
+          status.textContent = err.message || 'Choose another file.';
+        } finally {
+          submit.disabled = linked.disabled = picker.disabled = false;
+        }
+      };
+      form.onsubmit = async (e) => {
         e.preventDefault();
+        if (busy || (!linked.checked && !upload)) return;
         const data = Object.fromEntries(new FormData(form));
-        arenaAction({ action: "addMedia", ...data }, "Media published.");
+        if (!linked.checked) Object.assign(data, upload);
+        submit.disabled = true;
+        submit.textContent = 'Publishing…';
+        await arenaAction({action:'addMedia', ...data}, 'Media published.');
+        submit.disabled = false;
+        submit.textContent = 'Publish media';
       };
       arenaPanel.querySelectorAll("[data-media-toggle]").forEach((b) => {
         b.onclick = () => arenaAction({ action: "toggleMedia", id: b.dataset.mediaToggle }, "Visibility updated.");

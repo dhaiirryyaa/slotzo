@@ -421,6 +421,11 @@ async function showHighlights(v,target){
    const announcements=offers.map(o=>'<article class="panel"><small>'+safe(o.kind)+' · Through '+safe(o.ends)+'</small><h3>'+safe(o.title)+'</h3><p>'+safe(o.details)+'</p>'+
      (o.percent?'<strong>'+o.percent+'% off at venue'+(o.code?' · '+safe(o.code):'')+'</strong><p>'+(o.kind==='Offer'&&o.code?'Enter the code at checkout for eligible dates.':'Ask the venue about redemption before paying.')+'</p>':'')+'</article>').join('')
    const links=media.map(m=>{
+     if(m.url.startsWith('/api/venues?view=media&id=')){
+       const src=escapeText(m.url)
+       const item=m.kind==='image'?'<img loading="lazy" alt="" src="'+src+'">':'<video controls playsinline preload="none" src="'+src+'"></video>'
+       return '<figure class="venueClip">'+item+'<figcaption>'+safe(m.title)+'</figcaption></figure>'
+     }
      const url=new URL(m.url)
      if(url.protocol!=='https:')return ''
      const caption=safe(m.title)+' · '+safe(m.kind)+' · '+safe(url.hostname)

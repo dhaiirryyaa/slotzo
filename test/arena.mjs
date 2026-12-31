@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {initVenues} from '../lib/venues.js'
 import {initCalendar} from '../lib/calendar.js'
-import {initArena,arena,venueHighlights} from '../lib/arena.js'
+import {initArena,arena,venueHighlights,readMedia} from '../lib/arena.js'
 import {ownerOperation} from '../lib/security.js'
 const db=new PGlite()
 const q=async(sql,args)=>(await db.query(sql,args)).rows
@@ -39,6 +39,17 @@ assert.equal((await highlights()).media.length,1)
 assert.equal((await highlights()).archived,undefined)
 await q("update slotzo_private.venue_offers set active=false")
 assert.equal((await highlights()).offers.length,0)
+const photo={action:'addMedia',title:'Court',upload:Buffer.from('ffd8ffe00001ffd9','hex').toString('base64')}
+assert.equal((await post(a,{...photo,upload:'invalid'}))[0],400)
+assert.equal((await arena(q,player,'POST',{venue:a,...photo}))[0],403)
+const [,item]=await post(a,photo)
+assert.ok((await highlights()).media.some(m=>m.url===item.url))
+assert.equal(Buffer.from((await readMedia(q,null,item.id)).content).toString('base64'),photo.upload)
+await post(a,{action:'toggleMedia',id:item.id})
+assert.ok(!(await readMedia(q,player,item.id)))
+assert.ok(await readMedia(q,owner,item.id))
+await post(a,{action:'deleteMedia',id:item.id})
+assert.ok(!(await readMedia(q,owner,item.id)))
 await q("update slotzo_private.venues set published=false")
 assert.equal((await highlights()).media.length,0)
 await db.close()

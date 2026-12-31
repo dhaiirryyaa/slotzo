@@ -911,3 +911,9 @@ sport-fact>span{font-size:clamp(10px,4.3cqi,16px)}
  .slotPicker .timeRail{grid-template-columns:repeat(4,minmax(0,1fr))}
  .slotPicker .timeRail button{font-size:13px}
 }
+.uploadZone{padding:18px;border:2px dashed #83a798;border-radius:16px;background:#50c7980d;min-width:0}
+.uploadZone input::file-selector-button{background:#baf64b;color:#102924;border:0;border-radius:12px;padding:12px;font-weight:700;cursor:pointer;margin-right:10px}
+.venueClip{margin:12px 0;min-width:0}
+.venueClip:empty{display:none}
+.venueClip img,.venueClip video{display:block;width:100%;max-height:340px;object-fit:contain;background:#102924;border-radius:16px}
+.venueClip figcaption{margin:8px 0;font-weight:700;overflow-wrap:anywhere}

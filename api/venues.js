@@ -1,7 +1,7 @@
 import {overview} from '../lib/overview.js'
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {initProfile,profile} from '../lib/profile.js'
-import {initArena,arena,venueHighlights} from '../lib/arena.js'
+import {initArena,arena,venueHighlights,readMedia} from '../lib/arena.js'
 import {initPlans,plans} from '../lib/plans.js'
 import {initWallet,wallet} from '../lib/wallet.js'
 let walletReady
@@ -28,13 +28,34 @@ export default async function handler(req,res){
     const highlights=req.method==='GET'&&req.query.view==='highlights'
     const user=directory||availability||highlights?null:await session(req)
     const owner=user?.account
-    const photo=req.method==='GET'&&req.query.view==='photo'
+    const photo=req.method==='GET'&&['photo','media'].includes(req.query.view)
     if(!directory&&!photo&&!availability&&!highlights&&!owner)return res.status(401).json({})
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:enabled()?'live':null})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
+    if(photo && req.query.view==='media'){
+      await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
+      const file=await readMedia(query,owner||null,req.query.id)
+      if(!file)return res.status(404).end()
+      const bytes=Buffer.from(file.content)
+      res.setHeader('Content-Type',file.kind==='image'?'image/jpeg':'video/mp4')
+      res.setHeader('X-Content-Type-Options','nosniff')
+      res.setHeader('Content-Security-Policy',"default-src 'none'; media-src 'self'; img-src 'self'")
+      res.setHeader('Accept-Ranges','bytes')
+      const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'')
+      if(range){
+        const start=Number(range[1]),end=Math.min(bytes.length-1,Number(range[2]||bytes.length-1))
+        if(start>end){
+          res.setHeader('Content-Range','bytes */'+bytes.length)
+          return res.status(416).end()
+        }
+        res.setHeader('Content-Range',`bytes ${start}-${end}/${bytes.length}`)
+        return res.status(206).end(bytes.subarray(start,end+1))
+      }
+      return res.status(200).end(bytes)
+    }
     if(highlights){
       await (arenaReady??=initArena(query).catch(err=>{arenaReady=null;throw err}))
       const [status,result]=await venueHighlights(query,req.query.venue)
