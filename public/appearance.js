@@ -1,8 +1,8 @@
 // Read before sign-in so the login screen and player pages use the same palette.
 window.appAppearance=(()=>{
   const key='slotzo:appearance';
-  let dark=true;
-  try{ dark=localStorage.getItem(key)!=='light' }catch{}
+  let dark=false;
+  try{ dark=localStorage.getItem(key)==='dark' }catch{}
   function apply(){
     document.body.classList.toggle('dark',dark);
     document.querySelector('meta[name="theme-color"]').content=dark?'#08090b':'#f6f8ff';
