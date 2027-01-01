@@ -50,6 +50,8 @@ assert.equal((await call(a, rate))[0], 409);
 assert.equal((await call(b, rate))[0], 200);
 assert.equal((await call(b, rate))[0], 409);
 assert.equal((await read(b)).xp, 40);
+assert.equal((await read(b)).record.mates, 2);
+assert.equal((await read(b)).record.activity.length, 1);
 assert.equal((await read(a)).xp, 35);
 assert.equal(Number((await read(a)).stats[0].score), 3);
 await db.close();

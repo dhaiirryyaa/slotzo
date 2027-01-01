@@ -7,12 +7,22 @@ const slotzoWallet = (() => {
     card.className = "szWalletCard";
     card.innerHTML = "<p class='szWalletMuted'>Loading wallet…</p>";
     const profileCard = root.querySelector(".playerIdentity");
-    if (profileCard) profileCard.insertAdjacentElement("afterend", card);
+    if (profileCard?.querySelector("#proWallet")) {
+      const wrap=document.createElement("details");
+      wrap.innerHTML='<summary>SlotZo Wallet</summary>';
+      wrap.append(card);
+      profileCard.querySelector("#proWallet").append(wrap);
+    }
     else root.append(card);
 
     async function load() {
       try {
         const w = await api();
+        const summary=card.parentElement.querySelector("summary");
+        if(summary){
+          summary.innerHTML=icon("wallet")+'<span>SlotZo Wallet<br><strong>₹'+Number(w.balance).toLocaleString("en-IN")+'</strong> · Play credits</span><b>'+Number(w.referral_count)+' referrals ›</b>';
+          paint();
+        }
         const refMsg =
           "Join me on SlotZo and get ₹" +
           w.referral_bonus +

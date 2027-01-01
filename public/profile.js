@@ -98,9 +98,11 @@ const playerDetails = (() => {
   function mount() {
     removeToast();
     const card = document.createElement("section");
-    card.className = "playerIdentity";
+    card.className = "playerIdentity szPro";
+    card.innerHTML = '<div class="proHero"></div><div id="proStats"></div><div id="proWallet"></div><div id="proRecent"></div>';
+    const hero = card.firstChild;
     root.prepend(card);
-    card.textContent = "Loading profile…";
+    hero.innerHTML = rally;
     function render(p) {
       cached = p;
       const initials = (p.display_name || "SZ")
@@ -110,32 +112,25 @@ const playerDetails = (() => {
         .join("")
         .toUpperCase();
       const location = [p.locality, p.city].filter(Boolean).join(", ");
-      const incomplete = !isComplete(p);
-      card.innerHTML =
-        '<div class="identityTop"><div class="face">' +
-        safe(initials) +
-        "</div><div><small>PLAYER PROFILE</small><h2>" +
-        safe(p.display_name || "Set up your profile") +
-        "</h2><span>" +
-        safe(location || "") +
-        '</span></div><button class="editIdentity">' +
-        (incomplete ? "Complete profile" : "Edit profile") +
-        "</button></div>" +
-        (p.sports
-          ? '<div class="sportTags">' +
-            p.sports
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean)
-              .map((x) => "<span>" + safe(x) + "</span>")
-              .join("") +
-            "</div>"
-          : "") +
-        "<details><summary>Contact details · Only you</summary><div>Email · " +
-        safe(p.email || "Not added") +
-        "</div><div>Phone · " +
-        safe(p.phone || "Not added") +
-        "</div></details>";
+      const sports = (p.sports || "").split(",").map(x=>x.trim()).filter(Boolean);
+      const percent = Math.round(100*(fields.length-missing(p).length)/fields.length);
+      hero.innerHTML = `
+        <div class="proTools"><button aria-label="Notifications" onclick="hub.news()">${icon("bell")}</button><button aria-label="Preferences" onclick="hub.settings()">${icon("settings")}</button></div>
+        <div class="proUser"><button class="proEdit" aria-label="Edit profile"><span class="face">${safe(initials)}</span><b>${icon("pencil")}</b></button>
+        <div><h2>${safe(p.display_name || "Set up profile")}</h2>
+        ${location?'<div>'+icon('map-pin')+' '+safe(location)+'</div>':''}
+        <div class="proTags">${sports.slice(0,2).map(x=>'<span>'+safe(x)+'</span>').join('')}${sports.length>2?'<span>+'+(sports.length-2)+'</span>':''}</div></div></div>
+        <button class="proLevel"><strong></strong><span>Profile ${percent}% complete ›</span></button>`;
+      card.dataset.sports=JSON.stringify(sports);
+      matchSurvey.dashboard();
+      paint();
+      let contact=root.querySelector('#proContact');
+      if(!contact){
+        contact=document.createElement('details');
+        contact.id='proContact';
+        root.querySelector('#playCard').after(contact);
+      }
+      contact.innerHTML='<summary>Private contact details</summary><p>Email · '+safe(p.email||'Not added')+'</p><p>Phone · '+safe(p.phone||'Not added')+'</p>';
       if (p.photo) {
         const img = new Image();
         img.referrerPolicy = "no-referrer";
@@ -143,7 +138,7 @@ const playerDetails = (() => {
         img.onload = () => card.querySelector(".face").replaceChildren(img);
         img.src = p.photo;
       }
-      card.querySelector("button").onclick = () => edit(p, render);
+      hero.querySelectorAll(".proEdit,.proLevel").forEach(b=>b.onclick=()=>edit(p,render));
     }
     load(true)
       .then(render)

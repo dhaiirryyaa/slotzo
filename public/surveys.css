@@ -469,3 +469,68 @@ dialog.identityEditor input:not([hidden]) {
   width: auto;
   margin: 4px 14px 6px;
 }
+
+/* Player passport */
+.playerIdentity.szPro{--lime:#baff23;isolation:isolate;position:relative;overflow:hidden;background:#08090b;color:#fff;padding:clamp(12px,3vw,30px);border:0;font-size:13px;container-type:inline-size}
+.szPro svg,.proEvent svg{width:18px;height:18px;vertical-align:middle;color:var(--lime,#84b610)}
+.szPro .proHero{position:relative;isolation:isolate}
+.proHero:before,.proHero:after{content:'';position:absolute;z-index:-1;inset:-30px -30px 28px 16%;background:linear-gradient(135deg,#08090b 30%,#7da817 85%,#baff23 85% 89%,#162112 89%)}
+.proHero:after{background:linear-gradient(90deg,#08090b 12%,transparent 85%),url('/6.jpg') 65% 42%/cover;filter:grayscale(1);mix-blend-mode:luminosity;opacity:.65}
+.szPro .proTools{display:flex;justify-content:flex-end;gap:8px}
+.szPro .proTools button,.szPro .proEdit b{background:#14151bea;border:1px solid #ffffff55;padding:9px;border-radius:50%;display:grid;place-items:center}
+.proTools svg,.proEdit svg,.proUser svg{color:white;width:16px;height:16px}
+.proUser,.szPro .proLevel,.szPro h3,#proWallet summary,.proEvent{display:flex;align-items:center;gap:10px}
+.proUser{padding:8px 0 18px;text-shadow:0 1px 4px #000}
+.szPro .proEdit{position:relative;padding:0;border-radius:50%;flex:none}
+.szPro .proEdit b{position:absolute;bottom:0;right:-3px;padding:5px}
+.szPro .face{display:grid;place-items:center;width:clamp(72px,24cqw,120px);height:auto;aspect-ratio:1;background:#151821;color:white;border:3px solid var(--lime);box-shadow:0 0 20px #baff2340;border-radius:50%;overflow:hidden;font-size:24px}
+.szPro .face img{width:100%;height:100%;object-fit:cover}
+.szPro .proUser h2{font-size:clamp(19px,5.5cqw,32px);letter-spacing:-.04em;color:white;margin:0 0 6px}
+.proTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.proTags span{border:1px solid #ffffff40;border-radius:22px;background:#101116cf;padding:4px 7px;font-size:11px}
+.szPro .proLevel,#proWallet summary{width:100%;justify-content:space-between;background:#0c100de8;color:white;border:1px solid #43552b;border-radius:14px;padding:11px;font-size:clamp(10px,3.2cqw,14px)}
+.szPro .proXP,#proWallet summary{background:linear-gradient(130deg,#223307,#101409 38%,#11130d 80%,#384e08);border:1px solid #a8dd27;margin:12px 0;border-radius:17px;padding:16px}
+.proXP{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;align-items:center;font-size:12px}
+.proXP strong{color:var(--lime);font-size:clamp(24px,7cqw,36px)}
+.proXP div+div{display:flex;align-items:center;gap:8px;border-left:1px solid #adba81;padding-left:10px}
+.proXP div svg{width:32px;height:36px;color:#d7d9e4;fill:#535461}
+.proXP b{font-size:16px}
+.szPro progress{grid-column:1/-1;width:100%;height:8px;appearance:none;accent-color:var(--lime);border:0}
+.szPro progress::-webkit-progress-bar{background:#292b30;border-radius:12px}
+.szPro progress::-webkit-progress-value{background:var(--lime);border-radius:12px}
+.proGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(4px,1.5cqw,12px)}
+.proGrid>div,.proEvent{background:linear-gradient(145deg,#18191e,#101114);border:1px solid #ffffff14;border-radius:12px;padding:10px 3px}
+.proGrid>div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;font-size:clamp(10px,2.85cqw,14px);line-height:1.2}
+.proGrid b{font-size:20px}
+.szPro h3{color:white;margin:20px 0 10px;font-size:16px}
+.szPro h3 button{margin-left:auto;background:none;color:var(--lime);padding:4px;font-size:12px}
+.proGrid.medals{grid-template-columns:repeat(5,minmax(0,1fr))}
+.medals i,.medals i:before{display:grid;place-items:center;background:var(--tone);clip-path:polygon(50% 0,97% 25%,97% 75%,50% 100%,3% 75%,3% 25%);position:relative;width:min(12cqw,58px);aspect-ratio:.9}
+.medals i:before{content:'';position:absolute;width:85%;background:color-mix(in srgb,var(--tone) 20%,black)}
+.medals svg{position:relative;color:var(--tone)}
+.sports strong{text-transform:capitalize}
+.sports progress{height:4px;width:88%;margin-top:auto}
+.szPro #proWallet summary{justify-content:flex-start;font-size:13px}
+#proWallet summary strong{font-size:21px}
+#proWallet summary b{margin-left:auto;color:var(--lime)}
+#proWallet .szWalletCard{background:#191c1e;color:white}
+.szPro p,.szPro small{color:#c2c4cb}
+.proEvent{color:white;padding:12px}
+#proContact{padding:16px 0;cursor:pointer}
+.szPro .proEdit{background:none}
+.szPro #proWallet details{border:0;margin:0;padding:0}
+.szPro .proGrid.sports>div{padding-inline:1px}
+.szPro .sports strong{font-size:clamp(9px,2.7cqw,14px)}
+.phone:has(.szPro),.phone:has(.szPro) .appTop,.phone:has(.szPro) nav{background:#08090b;color:white}
+.phone:has(.szPro) :is(.wordmark,main>h2,main>p,main>a,#proContact,nav button){color:white}
+.phone:has(.szPro) nav{border:1px solid #303238}
+.phone:has(.szPro) .szPro{margin-inline:-12px;padding-inline:10px}
+.phone:has(.szPro) .proTools button:first-child{display:none}
+.phone:has(.szPro) .proTools{position:absolute;top:0;right:0}
+.phone:has(.szPro) .proUser{padding-top:32px}
+@container (min-width:700px){
+ .proHero:before,.proHero:after{inset:-30px -30px 30px 42%;background-position:center 38%}
+ .szPro .proUser{gap:24px}
+ .proGrid>div{padding:14px}
+}
+.phone:has(.szPro) .appTop button{background:#16171a;color:white;border:1px solid #35373a}

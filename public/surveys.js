@@ -18,7 +18,45 @@ const matchSurvey = (() => {
   let data, loading, timer;
   const key = (r) => "survey:" + player.account + r.id + r.target;
   const panel = () => document.getElementById("playCard");
+  function dashboard(){
+    const card=root.querySelector('.szPro');
+    if(!card||!data||!card.dataset.sports)return;
+    const {stats,xp,record:r={}}=data;
+    const i=steps.filter(x=>x<=xp).length-1;
+    const count=stats.reduce((n,s)=>n+s.games,0);
+    const sports=[...new Set([...JSON.parse(card.dataset.sports),...stats.map(s=>s.sport)].map(x=>x.toLowerCase()))];
+    const medals=[
+      ['First game','star',count>=1,'#c1fc40','Play one verified game'],
+      ['Weekend warrior','flame',r.weekend,'#ffab4e','Play on Saturday or Sunday'],
+      ['Multi-sport','medal',stats.length>=2,'#da9aff','Play two different sports'],
+      ['Social player','users',r.mates>0,'#69bdff','Play with a verified playmate'],
+      ['10 games','trophy',count>=10,'#ffdb62','Complete ten verified games']
+    ];
+    card.querySelector('.proLevel strong').innerHTML=icon('hexagon')+' Level '+(i+1)+' · '+levels[i];
+    const metrics=[['gamepad-2',count,'Games played'],['trophy',stats.length,'Sports explored'],['users',r.mates||0,'Playmates'],['flame',r.streak||0,'Week streak']];
+    const symbols=['🏸','⚽','🏏','🎾','🏀','🏊','🏐','🏓','🎾','🎯'];
+    card.querySelector('#proStats').innerHTML=`
+      <div class="proXP"><div><strong>${xp} XP</strong><br>${steps[i+1]?steps[i+1]-xp+' XP to '+levels[i+1]:'Highest level reached'}</div>
+      <div>${icon('shield')}<span>${i===9?'Current':'Next'} level<br><b>${levels[i+1]||levels[i]}</b></span></div>
+      <progress aria-label="Level progress" value="${i===9?1:xp-steps[i]}" max="${i===9?1:steps[i+1]-steps[i]}"></progress></div>
+      <div class="proGrid">${metrics.map(([img,n,title])=>`<div>${icon(img)}<b>${n}</b>${title}</div>`).join('')}</div>
+      <h3>${icon('trophy')} Achievements<button id="proAll">View all →</button></h3>
+      <div class="proGrid medals">${medals.map(([title,img,done,color])=>`<div><i style="--tone:${done?color:'#80838a'}">${icon(done?img:'lock')}</i>${title}</div>`).join('')}</div>
+      <h3>${icon('activity')} My sports<button id="proSports">Edit →</button></h3>
+      ${sports.length?'<div class="proGrid sports">'+sports.map(name=>{
+        const score=stats.find(s=>s.sport.toLowerCase()===name)?.score;
+        const rank=Math.round(Number(score));
+        return `<div><b>${symbols[sportsList.findIndex(s=>s.toLowerCase()===name)]||'🏅'}</b><strong>${safe(name)}</strong>${skill[rank-1]||'Unrated'}<progress aria-label="Skill level" max="4" value="${rank||0}"></progress></div>`;
+      }).join('')+'</div>':'<p>Add your favourite sports to track your skill levels.</p>'}`;
+    card.querySelector('#proSports').onclick=()=>card.querySelector('.proEdit').click();
+    card.querySelector('#proAll').onclick=()=>popup('<h2>Achievements</h2>'+medals.map(([name,,done,,goal])=>'<p><b>'+(done?'✓ ':'')+name+'</b><br>'+goal+'</p>').join(''));
+    const rows=(r.activity||[]).map(a=>'<div class="proEvent">'+icon('activity')+'<span>'+safe(a.sport)+(a.name?' at '+safe(a.name):'')+'<br><small>'+safe(a.day)+' · '+a.hour+':00 IST · +10 base XP</small></span></div>');
+    card.querySelector('#proRecent').innerHTML='<h3>'+icon('activity')+' Recent activity'+(rows.length>1?'<button>See more →</button>':'')+'</h3>'+(rows[0]||'<p>Verified games will appear here.</p>');
+    if(rows.length>1)card.querySelector('#proRecent button').onclick=()=>{popup('<h2>Last ten games</h2>'+rows.join(''));paint()};
+    paint();
+  }
   function render() {
+    dashboard();
     const el = panel();
     if (!el || !data) return;
     const { stats, xp, games, code } = data;
@@ -72,20 +110,6 @@ const matchSurvey = (() => {
         ? "<h2>Attendance</h2><p>Confirm only players who attended. This action is final.</p>"
         : "<small>PLAY ID · " +
           code +
-          '</small><div class="pcRow"><b>Level ' +
-          (i + 1) +
-          " · " +
-          levels[i] +
-          "</b><strong>" +
-          xp +
-          ' XP</strong></div><progress max="' +
-          ((steps[i + 1] || xp + 1) - steps[i]) +
-          '" value="' +
-          (xp - steps[i]) +
-          '"></progress><small>' +
-          (i === 9
-            ? "Top level"
-            : steps[i + 1] - xp + " XP to " + levels[i + 1]) +
           "</small>" +
           stats
             .map(
@@ -254,5 +278,5 @@ const matchSurvey = (() => {
       refresh();
     }
   }
-  return { start, refresh };
+  return { start, refresh, dashboard };
 })();
