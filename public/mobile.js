@@ -142,7 +142,7 @@ function mobileTab(i){
  if(i===2)mobileBookings(ownerLogin)
  if(i===4)root.innerHTML='<h2>Account settings</h2>'+(androidShell?'<a class="chip" href="slotzo://updates">Check for app updates</a>':'')+btn('Sign out','signOut(this)','cta')+'<p>Changes use your live SlotZo account.</p><a href="/privacy.html">Privacy policy</a> · <a href="/account.html">Request account deletion</a>'
  if(i===4)root.insertAdjacentHTML('afterbegin',ownerLogin?partnerLink():hub.profile())
- if(i===4||i===2&&ownerLogin)root.insertAdjacentHTML('afterbegin','<div id="playCard">'+rally+'</div>')
+ if(ownerLogin&&(i===4||i===2))root.insertAdjacentHTML('afterbegin','<div id="playCard">'+rally+'</div>')
  if(i===4&&!ownerLogin){playerDetails.mount();if(typeof slotzoWallet!=='undefined')slotzoWallet.mount()}
  if(!player.guest&&(!ownerLogin||i===2))matchSurvey.start()
  paint()

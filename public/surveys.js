@@ -273,7 +273,7 @@ const matchSurvey = (() => {
       timer = setInterval(refresh, 60000);
       refresh();
     }
-    if (panel()) {
+    if (panel() || root.querySelector(".szPro")) {
       render();
       refresh();
     }

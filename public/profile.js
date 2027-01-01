@@ -128,7 +128,7 @@ const playerDetails = (() => {
       if(!contact){
         contact=document.createElement('details');
         contact.id='proContact';
-        root.querySelector('#playCard').after(contact);
+        card.after(contact);
       }
       contact.innerHTML='<summary>Private contact details</summary><p>Email · '+safe(p.email||'Not added')+'</p><p>Phone · '+safe(p.phone||'Not added')+'</p>';
       if (p.photo) {
