@@ -1,10 +1,12 @@
-const CACHE = 'slotzo-shell-v4';
+const CACHE = 'slotzo-shell-v5';
 const SHELL = [
   '/',
   '/index.html',
   '/mobile.html',
   '/style.css',
   '/mobile.css',
+  '/appearance.css',
+  '/appearance.js',
   '/hub.css',
   '/plans.css',
   '/desk.css',

@@ -152,12 +152,12 @@ const hub = (() => {
         ) +
         "<h3>My interests</h3>" +
         checks(prefs.interests) +
-        select(
+        (window.appAppearance ? appAppearance.controls() : select(
           "Appearance",
           "theme",
           ["Light", "Dark", "System"],
           ["Light", "Dark", "System"][db.theme],
-        ) +
+        )) +
         select(
           "Personalised suggestions",
           "personal",
@@ -187,7 +187,7 @@ const hub = (() => {
       await api({ action: "prefs", ...p });
       invalidate();
       prefs = p;
-      db.theme = form.elements.theme.selectedIndex;
+      if(!window.appAppearance) db.theme = form.elements.theme.selectedIndex;
       save();
       dlg.close();
       mobileTab(mobileIndex);

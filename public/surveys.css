@@ -521,16 +521,16 @@ dialog.identityEditor input:not([hidden]) {
 .szPro #proWallet details{border:0;margin:0;padding:0}
 .szPro .proGrid.sports>div{padding-inline:1px}
 .szPro .sports strong{font-size:clamp(9px,2.7cqw,14px)}
-.phone:has(.szPro),.phone:has(.szPro) .appTop,.phone:has(.szPro) nav{background:#08090b;color:white}
-.phone:has(.szPro) :is(.wordmark,main>h2,main>p,main>a,#proContact,nav button){color:white}
-.phone:has(.szPro) nav{border:1px solid #303238}
-.phone:has(.szPro) .szPro{margin-inline:-12px;padding-inline:10px}
-.phone:has(.szPro) .proTools button:first-child{display:none}
-.phone:has(.szPro) .proTools{position:absolute;top:0;right:0}
-.phone:has(.szPro) .proUser{padding-top:32px}
+body.dark .phone:has(.szPro),body.dark .phone:has(.szPro) .appTop,body.dark .phone:has(.szPro) nav{background:#08090b;color:white}
+body.dark .phone:has(.szPro) :is(.wordmark,main>h2,main>p,main>a,#proContact,nav button){color:white}
+body.dark .phone:has(.szPro) nav{border:1px solid #303238}
+body.dark .phone:has(.szPro) .szPro{margin-inline:-12px;padding-inline:10px}
+body.dark .phone:has(.szPro) .proTools button:first-child{display:none}
+body.dark .phone:has(.szPro) .proTools{position:absolute;top:0;right:0}
+body.dark .phone:has(.szPro) .proUser{padding-top:32px}
 @container (min-width:700px){
  .proHero:before,.proHero:after{inset:-30px -30px 30px 42%;background-position:center 38%}
  .szPro .proUser{gap:24px}
  .proGrid>div{padding:14px}
 }
-.phone:has(.szPro) .appTop button{background:#16171a;color:white;border:1px solid #35373a}
+body.dark .phone:has(.szPro) .appTop button{background:#16171a;color:white;border:1px solid #35373a}

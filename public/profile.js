@@ -120,6 +120,7 @@ const playerDetails = (() => {
         <div><h2>${safe(p.display_name || "Set up profile")}</h2>
         ${location?'<div>'+icon('map-pin')+' '+safe(location)+'</div>':''}
         <div class="proTags">${sports.slice(0,2).map(x=>'<span>'+safe(x)+'</span>').join('')}${sports.length>2?'<span>+'+(sports.length-2)+'</span>':''}</div></div></div>
+        ${window.appAppearance?appAppearance.controls():""}
         <button class="proLevel"><strong></strong><span>Profile ${percent}% complete ›</span></button>`;
       card.dataset.sports=JSON.stringify(sports);
       matchSurvey.dashboard();

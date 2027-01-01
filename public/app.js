@@ -54,6 +54,10 @@ function popup(html) {
   paint();
 }
 function theme() {
+  if(window.appAppearance){
+    db.theme=appAppearance.dark ? 1 : 0;
+    return;
+  }
   document.body.classList.toggle(
     "dark",
     db.theme === 1 ||
