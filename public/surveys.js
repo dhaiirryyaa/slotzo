@@ -1,66 +1,93 @@
 const matchSurvey = (() => {
   const api = (data) => mobileApi("?view=surveys", data);
-  const levels = [
-    "Newcomer",
-    "Starter",
-    "Regular",
-    "Active",
-    "Competitor",
-    "Advanced",
-    "Expert",
-    "Elite",
-    "Champion",
-    "Legend",
-  ];
-  const steps = [0, 100, 250, 500, 800, 1200, 1700, 2300, 3000, 4000];
   const skill = ["Beginner", "Intermediate", "Advanced", "Expert"];
   const conduct = ["Needs improvement", "Good", "Excellent"];
   let data, loading, timer;
   const key = (r) => "survey:" + player.account + r.id + r.target;
   const panel = () => document.getElementById("playCard");
+  const dateLabel=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST';
+  function events(rows,badges){
+    return rows.map(row=>{
+      const badge=badges.find(b=>'badge:'+b.id===row.token);
+      const title=badge?'Unlocked '+badge.title:[row.reason,row.sport,row.name].filter(Boolean).join(' · ');
+      return `<div class="proEvent">${icon(badge?'trophy':'activity')}<span>${safe(title)}<br><small>${dateLabel(row.stamp)}${row.amount?' · +'+row.amount+' XP':''}</small></span></div>`;
+    }).join('');
+  }
+  function history(rows,badges,offset=0){
+    popup('<h2>Player activity</h2>'+events(rows.slice(0,10),badges)+
+      (offset?'<button data-page="-10" class="chip">Newer</button>':'')+
+      (rows.length>10?'<button data-page="10" class="chip">Older</button>':'')+'<p role="status"></p>');
+    dlg.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{
+      const next=offset+Number(b.dataset.page);
+      b.disabled=true;
+      try{
+        const page=await mobileApi('?view=surveys&activity='+next);
+        if(dlg.open&&b.isConnected)history(page,badges,next);
+      }catch{
+        if(b.isConnected){b.disabled=false;dlg.querySelector('[role=status]').textContent='Could not load activity. Please retry.'}
+      }
+    });
+    paint();
+  }
   function dashboard(){
     const card=root.querySelector('.szPro');
     if(!card||!data||!card.dataset.sports)return;
-    const {stats,xp,record:r={}}=data;
-    const i=steps.filter(x=>x<=xp).length-1;
-    const count=stats.reduce((n,s)=>n+s.games,0);
-    const sports=[...new Set([...JSON.parse(card.dataset.sports),...stats.map(s=>s.sport)].map(x=>x.toLowerCase()))];
-    const medals=[
-      ['First game','star',count>=1,'#c1fc40','Play one verified game'],
-      ['Weekend warrior','flame',r.weekend,'#ffab4e','Play on Saturday or Sunday'],
-      ['Multi-sport','medal',stats.length>=2,'#da9aff','Play two different sports'],
-      ['Social player','users',r.mates>0,'#69bdff','Play with a verified playmate'],
-      ['10 games','trophy',count>=10,'#ffdb62','Complete ten verified games']
-    ];
-    card.querySelector('.proLevel strong').innerHTML=icon('hexagon')+' Level '+(i+1)+' · '+levels[i];
-    const metrics=[['gamepad-2',count,'Games played'],['trophy',stats.length,'Sports explored'],['users',r.mates||0,'Playmates'],['flame',r.streak||0,'Week streak']];
+    if(!data.record?.badges||!data.steps){
+      card.querySelector('#proStats').innerHTML='<button onclick="matchSurvey.refresh()">Refresh statistics</button>';
+      return;
+    }
+    const {stats,xp,record:r,steps,ranks}=data;
+    const i=Math.max(0,steps.filter(x=>x<=xp).length-1);
+    const max=i===steps.length-1;
+    const percent=max?100:Math.max(0,Math.min(100,100*(xp-steps[i])/(steps[i+1]-steps[i])));
+    const selected=JSON.parse(card.dataset.sports).map(s=>s.toLowerCase());
+    const skills=JSON.parse(card.dataset.skills);
+    const sports=[...new Set([...selected,...stats.map(s=>s.sport.toLowerCase())])];
+    const medals=r.badges;
+    const handle=card.querySelector('.proHandle');
+    if(!handle.textContent)handle.textContent='@player-'+data.code.toLowerCase();
+    card.querySelector('.proLevel strong').innerHTML=icon('hexagon')+' Level '+(i+1)+' · '+ranks[i];
+    const metrics=[['gamepad-2',r.games,'Games played'],['trophy',stats.length,'Sports explored'],['users',r.mates,'Playmates'],['flame',r.streak,'Week streak'],['clock',r.games+'h','Est. play time'],['map-pin',r.venues,'Venues visited']];
     const symbols=['🏸','⚽','🏏','🎾','🏀','🏊','🏐','🏓','🎾','🎯'];
+    const breakdown=stats.map(s=>{
+      const share=s.games*100/r.games;
+      return `<div class="sportShare"><b>${safe(s.sport)}</b><span>${s.games} · ${+share.toFixed(1)}%</span><progress aria-label="${safe(s.sport)} share" max="100" value="${share}"></progress></div>`;
+    });
     card.querySelector('#proStats').innerHTML=`
-      <div class="proXP"><div><strong>${xp} XP</strong><br>${steps[i+1]?steps[i+1]-xp+' XP to '+levels[i+1]:'Highest level reached'}</div>
-      <div>${icon('shield')}<span>${i===9?'Current':'Next'} level<br><b>${levels[i+1]||levels[i]}</b></span></div>
-      <progress aria-label="Level progress" value="${i===9?1:xp-steps[i]}" max="${i===9?1:steps[i+1]-steps[i]}"></progress></div>
-      <div class="proGrid">${metrics.map(([img,n,title])=>`<div>${icon(img)}<b>${n}</b>${title}</div>`).join('')}</div>
+      <div class="proXP"><div><strong>${xp} XP</strong><br>${max?'Maximum level reached':steps[i+1]-xp+' XP to '+ranks[i+1]}</div>
+      <div>${icon('shield')}<span>${max?'Current':'Next'} level<br><b>${ranks[i+1]||ranks[i]}</b></span></div>
+      <progress aria-label="Lifetime XP level progress" value="${percent}" max="100"></progress></div>
+      <h3>${icon('activity')} Player statistics<button class="showStats">View all →</button></h3>
+      <div class="proGrid six">${metrics.map(([img,n,title])=>`<div>${icon(img)}<b>${n}</b>${title}</div>`).join('')}</div>
+      <h3>${icon('chart-column')} Sports breakdown${stats.length>4?'<button class="showStats">View all →</button>':''}</h3>
+      ${breakdown.slice(0,4).join('')||'<p>Your sport mix starts with your first verified game.</p><button class="chip" onclick="mobileTab(0)">Find a venue →</button>'}
       <h3>${icon('trophy')} Achievements<button id="proAll">View all →</button></h3>
-      <div class="proGrid medals">${medals.map(([title,img,done,color])=>`<div><i style="--tone:${done?color:'#80838a'}">${icon(done?img:'lock')}</i>${title}</div>`).join('')}</div>
+      <div class="proGrid medals">${medals.slice(0,5).map(b=>`<div><i style="--tone:${b.earned?b.color:'#80838a'}">${icon(b.earned?b.icon:'lock')}</i>${safe(b.title)}<small>${b.earned?'Earned':b.progress+'/'+b.goal}</small></div>`).join('')}</div>
       <h3>${icon('activity')} My sports<button id="proSports">Edit →</button></h3>
-      ${sports.length?'<div class="proGrid sports">'+sports.map(name=>{
-        const score=stats.find(s=>s.sport.toLowerCase()===name)?.score;
-        const rank=Math.round(Number(score));
-        return `<div><b>${symbols[sportsList.findIndex(s=>s.toLowerCase()===name)]||'🏅'}</b><strong>${safe(name)}</strong>${skill[rank-1]||'Unrated'}<progress aria-label="Skill level" max="4" value="${rank||0}"></progress></div>`;
-      }).join('')+'</div>':'<p>Add your favourite sports to track your skill levels.</p>'}`;
+      ${!selected.length?'<p>Add your favourite sports to your profile.</p>':''}
+      <div class="proGrid skillList">${sports.map(name=>{
+        const stat=stats.find(s=>s.sport.toLowerCase()===name);
+        const peer=skill[Math.round(Number(stat?.score))-1];
+        return `<div><strong>${symbols[sportsList.findIndex(s=>s.toLowerCase()===name)]||'🏅'} ${safe(name)}</strong><small>${stat?'Played · '+stat.games:'Interested in'}</small><span>Self · ${safe(skills[name]||'Unset')}</span><span>Peers · ${peer||'Unrated'}</span></div>`;
+      }).join('')}</div>`;
     card.querySelector('#proSports').onclick=()=>card.querySelector('.proEdit').click();
-    card.querySelector('#proAll').onclick=()=>popup('<h2>Achievements</h2>'+medals.map(([name,,done,,goal])=>'<p><b>'+(done?'✓ ':'')+name+'</b><br>'+goal+'</p>').join(''));
-    const rows=(r.activity||[]).map(a=>'<div class="proEvent">'+icon('activity')+'<span>'+safe(a.sport)+(a.name?' at '+safe(a.name):'')+'<br><small>'+safe(a.day)+' · '+a.hour+':00 IST · +10 base XP</small></span></div>');
-    card.querySelector('#proRecent').innerHTML='<h3>'+icon('activity')+' Recent activity'+(rows.length>1?'<button>See more →</button>':'')+'</h3>'+(rows[0]||'<p>Verified games will appear here.</p>');
-    if(rows.length>1)card.querySelector('#proRecent button').onclick=()=>{popup('<h2>Last ten games</h2>'+rows.join(''));paint()};
+    card.querySelectorAll('.showStats').forEach(b=>b.onclick=()=>{
+      const details=[...metrics.map(([,n,title])=>[title,n]),['This month',r.this_month],['Attendance',r.attendance==null?'—':r.attendance+'%'],['Favourite sport',stats[0]?.sport],['Most active day',r.busiest],['Most active time',r.band],['Best week',r.best_week],['Best month',r.best_month]];
+      popup('<h2>Player statistics</h2>'+details.map(([k,v])=>'<div class="statLine">'+k+'<b>'+safe(v??'—')+'</b></div>').join('')+breakdown.join('')+
+        '<p>Play time uses one hour per verified game. Attendance covers ended, confirmed sessions including missed games, excluding cancellations. Weeks start Monday in India. A streak stays active through the current week. Tied sports are alphabetical. Day and time insights start at three games.</p>');
+    });
+    card.querySelector('#proAll').onclick=()=>popup('<h2>Achievements</h2>'+medals.map(b=>'<p><b>'+(b.earned?'✓ ':'')+safe(b.title)+'</b><br>'+b.goal+' '+safe(b.unit)+' · '+(b.earned?dateLabel(b.earned):b.progress+'/'+b.goal)+'</p>').join(''));
+    const rows=r.activity;
+    card.querySelector('#proRecent').innerHTML='<h3>'+icon('activity')+' Recent activity'+(rows.length>3?'<button>See all →</button>':'')+'</h3>'+(events(rows.slice(0,3),medals)||'<p>Verified games and XP awards will appear here.</p>');
+    if(rows.length>3)card.querySelector('#proRecent button').onclick=()=>history(rows,medals);
     paint();
   }
   function render() {
     dashboard();
     const el = panel();
     if (!el || !data) return;
-    const { stats, xp, games, code } = data;
-    const i = steps.filter((x) => x <= xp).length - 1;
+    const { stats, games, code } = data;
+
     const matches = [...new Set(games.map((g) => g.id))]
       .map((id) => {
         const rows = games.filter((g) => g.id === id),
@@ -250,7 +277,24 @@ const matchSurvey = (() => {
   async function refresh(auto = true) {
     if (!window.player || document.hidden) return;
     try {
-      data = await (loading ??= api().finally(() => (loading = null)));
+      const next=await (loading ??= api().finally(() => (loading = null)));
+      if(next!==data&&!ownerLogin&&next.record?.badges){
+        const delta=data?next.xp-data.xp:0;
+        const rank=n=>next.steps.filter(x=>x<=n).length-1;
+        const notices=[];
+        if(delta>0)notices.push('+'+delta+' XP');
+        if(delta>0&&rank(next.xp)>rank(data.xp))notices.push('Level up · '+next.ranks[rank(next.xp)]);
+        if(next.record.badges.some(b=>b.earned&&!b.notified)){
+          api({action:'claimBadges'}).then(ids=>{
+            if(!Array.isArray(ids)||!ids.length)return;
+            const titles=next.record.badges.filter(b=>ids.includes(b.id)).map(b=>b.title);
+            slotzoToast(titles.length>1?titles.length+' achievements unlocked':'Unlocked '+titles[0]);
+          }).catch(()=>{});
+        }
+        if(notices.length)slotzoToast(notices.join(' · '));
+      }
+      data=next;
+
       if (!panel()?.contains(document.activeElement) || !auto) render();
       const row = data.games.find(
         (r) => r.pending && !sessionStorage.getItem(key(r)),
@@ -263,6 +307,8 @@ const matchSurvey = (() => {
       )
         show(row);
     } catch {
+      const stats=root.querySelector('#proStats');
+      if(stats&&!data)stats.innerHTML='<button onclick="matchSurvey.refresh()">Retry statistics</button>';
       if (panel() && !data)
         panel().innerHTML =
           'Unable to sync. <button onclick="matchSurvey.refresh()">Retry</button>';

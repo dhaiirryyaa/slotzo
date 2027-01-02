@@ -534,3 +534,30 @@ body.dark .phone:has(.szPro) .proUser{padding-top:32px}
  .proGrid>div{padding:14px}
 }
 body.dark .phone:has(.szPro) .appTop button{background:#16171a;color:white;border:1px solid #35373a}
+body.dark .phone:has(.szPro) .proTools button#sharePlayer{display:grid}
+body.dark .phone:has(.szPro) .proTools button[aria-label="Notifications"]{display:none}
+.szPro .proGrid.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+.szPro .skillList{grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+.skillList strong{text-transform:capitalize;font-size:14px}
+.skillList span,.skillList small{font-size:11px}
+.sportShare{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px 0;font-size:13px}
+.sportShare progress{grid-column:1/-1;width:100%;height:7px;accent-color:#81bf13}
+.statLine{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}
+.sportChoices select{width:100%;margin:6px 0;padding:10px;border:1px solid var(--line);border-radius:12px}
+.szPro .proEvent{margin-bottom:7px}
+.szPro .proUser .proHandle{display:block;margin-bottom:4px;color:inherit}
+.statSkeleton{height:170px;border-radius:20px;background:linear-gradient(110deg,#8881,#8883,#8881);background-size:200%}
+@media(prefers-reduced-motion:no-preference){
+ .statSkeleton{animation:statLoad 1.5s infinite}
+ .proXP progress{animation:statGrow .5s ease-out;transform-origin:left}
+ @keyframes statGrow{from{transform:scaleX(.1)}}
+ @keyframes statLoad{to{background-position:200%}}
+}
+@container(min-width:700px){.szPro .proGrid.six{grid-template-columns:repeat(6,1fr)}}
+
+.szPro .proXP{grid-template-columns:1.1fr 1fr;padding:13px;gap:8px}
+.szPro .proXP b{font-size:clamp(13px,4cqw,16px)}
+.szPro .proXP div svg{width:clamp(20px,6cqw,32px);flex-shrink:0}
+.szPro .proXP div+div{gap:5px;padding-left:6px}
+.szPro .proTools button[aria-label="Notifications"]{display:none}
+@container (max-width:350px){.szPro .medals>div{font-size:10px}}

@@ -1,4 +1,4 @@
-import {rememberGoogle} from '../lib/profile.js'
+import {rememberGoogle,initProfile} from '../lib/profile.js'
 import {initResets,requestPasswordReset,confirmPasswordReset} from '../lib/reset.js'
 let resetsReady
 
@@ -43,6 +43,8 @@ export default async function handler(req,res){
     if(!player)return fail(401,'Sign in again to request deletion.')
     if(req.body.confirm!=='DELETE')return fail(400,'Type DELETE to confirm.')
     await sql.begin(async tx=>{
+      await initProfile((s,args=[])=>tx.unsafe(s,args))
+      await tx`update slotzo_private.player_details set public_key=null where account=${player.account}`
       await tx`create table if not exists slotzo_private.deletion_requests(account uuid primary key, requested_at timestamptz not null default now())`
       await tx`alter table slotzo_private.deletion_requests enable row level security`
       await tx`insert into slotzo_private.deletion_requests(account) values(${player.account}) on conflict do nothing`

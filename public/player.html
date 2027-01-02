@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Player card · SlotZo</title>
+<link rel="stylesheet" href="/style.css"><style>
+body{display:grid;place-content:center;min-height:100dvh;background:#08090b;color:white;padding:18px}
+article{width:min(90vw,430px);border:1px solid #556736;border-radius:28px;padding:28px;background:radial-gradient(ellipse at top right,#374a16,transparent 65%),#151619;overflow-wrap:anywhere}
+img{border-radius:50%;width:110px;aspect-ratio:1;object-fit:cover;border:3px solid #baff23}
+strong,a{color:#baff23}p{color:#e5e8dd}h1{font-size:30px}
+</style></head><body><article><strong>SlotZo. / PLAYER</strong><section aria-live="polite"><p>Opening player card…</p></section><a href="/">Explore SlotZo →</a></article><script>
+const card=document.querySelector('section')
+fetch('/api/venues?view=publicCard&key='+encodeURIComponent(location.hash.slice(1)),{cache:'no-store'}).then(async res=>{
+ if(!res.ok)throw Error()
+ const p=await res.json()
+ card.replaceChildren()
+ for(const key of ['photo','display_name','city','sports','bio']){
+  if(!p[key])continue
+  const el=document.createElement(key==='photo'?'img':key==='display_name'?'h1':'p')
+  if(key==='photo'){el.src=p.photo;el.alt='Player photo'}else el.textContent=p[key]
+  card.append(el)
+ }
+}).catch(()=>card.textContent='This player card is private or unavailable.')
+</script></body></html>

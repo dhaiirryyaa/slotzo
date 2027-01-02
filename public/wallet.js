@@ -82,7 +82,7 @@ const slotzoWallet = (() => {
           try {
             await navigator.clipboard.writeText(w.referral_code);
             slotzoToast("Referral code copied!");
-          } catch {}
+          } catch {popup('<h2>Your referral code</h2><input readonly onclick="this.select()" value="'+safe(w.referral_code)+'">')}
         };
         card.querySelector("#szApplyRefForm").onsubmit = async (e) => {
           e.preventDefault();
@@ -97,7 +97,8 @@ const slotzoWallet = (() => {
           }
         };
       } catch {
-        card.innerHTML = "<p class='szWalletMuted'>Wallet temporarily unavailable.</p>";
+        card.innerHTML = "<p class='szWalletMuted'>Wallet temporarily unavailable.</p><button class='chip'>Retry</button>";
+        card.querySelector("button").onclick=load;
       }
     }
     load();

@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { backfill,activity } from "../lib/progress.js";
 import { initHub } from "../lib/hub.js";
 import { initSurveys, surveys } from "../lib/surveys.js";
 const db = new PGlite();
@@ -51,7 +52,36 @@ assert.equal((await call(b, rate))[0], 200);
 assert.equal((await call(b, rate))[0], 409);
 assert.equal((await read(b)).xp, 40);
 assert.equal((await read(b)).record.mates, 2);
-assert.equal((await read(b)).record.activity.length, 1);
+assert.equal((await read(b)).record.activity.filter(e=>e.reason==="Verified game").length, 1);
 assert.equal((await read(a)).xp, 35);
 assert.equal(Number((await read(a)).stats[0].score), 3);
+await backfill(q);
+await backfill(q);
+const after=await read(a);
+assert.equal(after.xp,35);
+assert.equal(after.record.attendance,100);
+assert.equal(after.record.venues,1);
+assert.equal(after.record.badges.filter(x=>x.id==="first"&&x.earned).length,1);
+assert.equal((await activity(q,a)).filter(x=>x.reason==="First game in sport").length,1);
+await q("insert into slotzo_private.ignores values($1,$2)",[b,a]);
+assert.equal((await read(a)).record.mates,1);
+assert.ok((await call(a,{action:"claimBadges"}))[1].includes("first"));
+assert.deepEqual((await call(a,{action:"claimBadges"}))[1],[]);
+await assert.rejects(q("update slotzo_private.play_awards set amount=1000"),/append-only/);
+// Historical rows are reconciled once, even if the migration is replayed.
+for(let n=0;n<11;n++){
+  const [{id}]=await q(`insert into slotzo_private.matches(venue,day,hour,sport,host)
+    values($1,date '2020-01-06',$2,$3,$4) returning id`,[v,n,n%2?'badminton':'Tennis',a]);
+  await q('insert into slotzo_private.roster(game,account,present) values($1,$2,true)',[id,a]);
+}
+await backfill(q);
+await backfill(q);
+const history=await read(a);
+assert.equal(history.xp,35+110+25+20);
+assert.equal(history.record.best_week,11);
+assert.equal(history.stats.length,2);
+assert.equal(history.record.badges.find(x=>x.id==='ten').progress,12);
+const full=[...(await activity(q,a)).slice(0,10),...await activity(q,a,10)];
+assert.equal(full.filter(e=>e.token==='level:2').length,1);
+assert.equal(new Set(full.map(e=>e.token)).size,full.length);
 await db.close();

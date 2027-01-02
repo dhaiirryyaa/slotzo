@@ -1,6 +1,7 @@
 import {overview} from '../lib/overview.js'
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
-import {initProfile,profile} from '../lib/profile.js'
+import {activity} from '../lib/progress.js'
+import {initProfile,profile,publicCard} from '../lib/profile.js'
 import {initArena,arena,venueHighlights,readMedia} from '../lib/arena.js'
 import {initPlans,plans} from '../lib/plans.js'
 import {initWallet,wallet} from '../lib/wallet.js'
@@ -23,6 +24,13 @@ export default async function handler(req,res){
   if(req.method==='POST'&&(!sameOrigin(req)||req.headers['x-slotzo']!=='1'))return res.status(403).json({})
   try{
     if(playerApp(req)&&ownerOperation(req))return res.status(403).json({error:'Venue management is available on the website.'})
+    if(req.method==='GET'&&req.query.view==='publicCard'){
+      const sql=await database()
+      const q=(query,args=[])=>sql.unsafe(query,args)
+      await (profileReady??=initProfile(q).catch(err=>{profileReady=null;throw err}))
+      const card=await publicCard(q,req.query.key)
+      return res.status(card?200:404).json(card||{})
+    }
     const directory=req.method==='GET'&&req.query.view==='directory'
     const availability=req.method==='GET'&&req.query.view==='availability'
     const highlights=req.method==='GET'&&req.query.view==='highlights'
@@ -33,6 +41,12 @@ export default async function handler(req,res){
     if(req.query.view==='payment'&&req.method==='GET')return res.json({mode:enabled()?'live':null})
     const sql=await database()
     const query=(q,args=[])=>sql.unsafe(q,args)
+    if(req.method==='POST'&&(req.query.view==='profile'||req.body?.action==='applyReferral')){
+      const [rate]=await query(`insert into slotzo_private.attempts as t(ip,hits,until_at) values($1,1,now()+interval '1 minute')
+        on conflict(ip) do update set hits=case when t.until_at<now() then 1 else t.hits+1 end,
+        until_at=case when t.until_at<now() then excluded.until_at else t.until_at end returning hits`,[req.query.view+':'+owner])
+      if(rate.hits>10)return res.status(429).json({error:'Please wait a minute before trying again.'})
+    }
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
     if(photo && req.query.view==='media'){
@@ -91,7 +105,7 @@ export default async function handler(req,res){
     }
     if(req.query.view==='wallet'){
       await (walletReady??=initWallet(query).catch(err=>{walletReady=null;throw err}))
-      const [status,result]=await wallet(query,user,req.method,req.method==='GET'?req.query:req.body||{})
+      const [status,result]=await sql.begin(tx=>wallet((s,args=[])=>tx.unsafe(s,args),user,req.method,req.method==='GET'?req.query:req.body||{}))
       return res.status(status).json(result)
     }
     if(req.query.view==='plans'){
@@ -112,7 +126,12 @@ export default async function handler(req,res){
       }
       const [details]=await query('select display_name from slotzo_private.player_details where account=$1',[owner])
       user.username=details?.display_name||(user.username.startsWith('google-')?'Player':user.username)
-      await (surveyReady??=initHub(query).then(()=>initSurveys(query)).catch(err=>{surveyReady=null;throw err}))
+      await (surveyReady??=initHub(query).then(()=>sql.begin(tx=>initSurveys((s,args=[])=>tx.unsafe(s,args)))).catch(err=>{surveyReady=null;throw err}))
+      if(req.method==='GET'&&req.query.activity!==undefined){
+        const offset=Number(req.query.activity)
+        if(!Number.isSafeInteger(offset)||offset<0)return res.status(400).json({})
+        return res.json(await activity(query,owner,offset))
+      }
       const [status,result]=await sql.begin(tx=>surveys((q,args=[])=>tx.unsafe(q,args),user,req.method,req.body||{}))
       return res.status(status).json(result)
     }
