@@ -8,7 +8,11 @@ const db = new PGlite();
 await db.exec(`create schema slotzo_private;
 create table slotzo_private.venues(id uuid primary key,owner uuid,name text,sport text);
 create table slotzo_private.calendar(venue uuid,day date,hour int,player uuid,guest text,payment_link text,paid boolean default false)`);
-const q = async (s, args) => (await db.query(s, args)).rows;
+// Model postgres.js encoding of direct JSONB parameters, which PGlite skips.
+const q = async (s, args=[]) => {
+  const bound=args.map((value,i)=>value!=null && s.includes('$'+(i+1)+'::jsonb') ? JSON.stringify(value) : value)
+  return (await db.query(s,bound)).rows
+}
 await initHub(q);
 await initSurveys(q);
 const [owner, a, b, c, v] = Array.from({ length: 5 }, () => randomUUID());

@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { publicCard,rememberGoogle, profile, initProfile } from "../lib/profile.js";
 const db = new PGlite();
-const q = async (s, a) => (await db.query(s, a)).rows;
+// Model postgres.js encoding of direct JSONB parameters, which PGlite skips.
+const q = async (s, args=[]) => {
+  const bound=args.map((value,i)=>value!=null && s.includes('$'+(i+1)+'::jsonb') ? JSON.stringify(value) : value)
+  return (await db.query(s,bound)).rows
+}
 await q("create schema slotzo_private");
 await initProfile(q);
 const a = { account: randomUUID(), username: "google-hidden" },
