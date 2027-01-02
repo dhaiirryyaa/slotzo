@@ -49,6 +49,13 @@ export default async function handler(req,res){
         until_at=case when t.until_at<now() then excluded.until_at else t.until_at end returning hits`,[req.query.view+':'+owner])
       if(rate.hits>10)return res.status(429).json({error:'Please wait a minute before trying again.'})
     }
+    // Community reads use one query. Keep the full setup path for new databases.
+    if(req.method==='GET'&&req.query.view==='hub'&&['games','inbox'].includes(req.query.scope)){
+      try{
+        const [status,result]=await hub(query,user,'GET',req.query)
+        return res.status(status).json(result)
+      }catch(e){if(e.code!=='42P01')throw e}
+    }
     ready??=initVenues(query).catch(err=>{ready=null;throw err})
     await ready
     if(photo && req.query.view==='media'){

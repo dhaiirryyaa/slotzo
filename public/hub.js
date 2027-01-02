@@ -8,6 +8,21 @@ const hub = (() => {
     revision = 0,
     shownGames = [],
     pending;
+  let gameCache, gameTime=0, gameRequest;
+  const joining=new Set();
+  function readGames(){
+    if(gameCache&&Date.now()-gameTime<5000)return Promise.resolve(gameCache);
+    if(!gameRequest){
+      const id=revision;
+      gameRequest=mobileApi("?view=hub&scope=games&invite="+encodeURIComponent(invite))
+        .then(result=>{
+          if(id!==revision)return gameCache;
+          gameTime=Date.now();
+          return gameCache=result.games;
+        }).finally(()=>{if(id===revision)gameRequest=undefined});
+    }
+    return gameRequest;
+  }
   const read = (reuse = false, ttl = 30000) => {
     if (reuse && Date.now() - refreshed < ttl) return Promise.resolve();
     if (!pending) {
@@ -20,6 +35,7 @@ const hub = (() => {
   };
   function invalidate() {
     revision++;
+    gameTime=0; gameRequest=undefined;
     pending = undefined;
     refreshed = 0;
   }
@@ -32,6 +48,10 @@ const hub = (() => {
     );
     if (id !== revision) return;
     state = result;
+    if(!gameCache){
+      gameCache=result.games;
+      gameTime=Date.now();
+    }
     if (result.settings) prefs = result.settings;
     loaded = true;
     refreshed = Date.now();
@@ -208,7 +228,9 @@ const hub = (() => {
   }
   async function news() {
     try {
-      await read();
+      const inbox=await mobileApi("?view=hub&scope=inbox");
+      state.notices=inbox.notices.map(n=>({...n,created:new Date(n.created+"Z").toISOString()}));
+      state.upcoming=inbox.upcoming;
       db.readAt = state.notices[0]?.created;
       save();
       if(!ownerLogin)header(mobileIndex);
@@ -940,7 +962,7 @@ const hub = (() => {
     draw();
   }
   function community() {
-    shownGames = state.games;
+    shownGames = gameCache||[];
     root.innerHTML =
       feature(
         "Community",
@@ -967,7 +989,7 @@ const hub = (() => {
     games();
   }
   function games() {
-    const f = Object.fromEntries(new FormData(root.querySelector("form")));
+    const f = Object.fromEntries(new FormData(root.querySelector(".gameFilters")));
     const count = [
       f.q,
       f.date,
@@ -994,6 +1016,7 @@ const hub = (() => {
           )
             return "";
           const act = (name, action, k = -1) =>
+            action==="join"&&joining.has(g.id)?'<button class="chip" disabled aria-busy="true">Joining…</button>':
             btn(name, "hub.act(" + i + ",'" + action + "'," + k + ")");
           return (
             '<article class="panel"><small>' +
@@ -1128,6 +1151,35 @@ const hub = (() => {
   }
   async function act(i, action, k) {
     const g = shownGames[i];
+    if(action==="join"){
+      if(joining.has(g.id))return;
+      joining.add(g.id);
+      games();
+      try{
+        const result=await api({action,id:g.id,invite});
+        invalidate();
+        const update={status:result.status,count:result.count};
+        Object.assign(g,update);
+        const cached=gameCache?.find(item=>item.id===g.id);
+        if(cached)Object.assign(cached,update);
+        state.notices=[result.notice,...state.notices].slice(0,40);
+        header(mobileIndex);
+        const accepted=result.status==="Joined";
+        const title=accepted?"You joined "+g.sport:"Request sent for "+g.sport;
+        if(playerPath==="/mobile.html"||androidShell||dlg.open||mobileIndex!==7){
+          slotzoToast(title+(accepted?" · "+g.hour+":00 IST":" · Awaiting approval"));
+        }else{
+          popup('<div class="joinSuccess">'+icon(accepted?'check':'clock')+'</div><h2>'+safe(title)+'</h2><p>'+safe(g.place)+' · '+safe(g.date)+' · '+g.hour+':00 IST</p><p>'+(accepted?'Find this game under My games.':'Waiting for the host to approve your request.')+'</p>'+btn('Done','dlg.close()','cta'));
+        }
+      }catch(e){
+        slotzoToast(e.message,true);
+        gameTime=0;
+      }finally{
+        joining.delete(g.id);
+        if(mobileIndex===7&&root.querySelector('.gameFilters')){games();paint()}
+      }
+      return;
+    }
     const reason = action === "report" ? prompt("What happened?") : "";
     if (action === "report" && !reason) return;
     if (
@@ -1175,37 +1227,41 @@ const hub = (() => {
     }
     const cached = directoryData.peek();
     if (cached) listings = cached;
-    if (i === 7) community();
+    if(i===7){
+      community();
+      if(!gameCache)$("#results").innerHTML=venueSkeleton();
+      paint();
+      try{
+        const rows=await readGames();
+        if(dlg.open&&k===generation)await new Promise(resolve=>dlg.addEventListener("close",resolve,{once:true}));
+        if(k===generation&&rows&&rows===gameCache&&rows!==shownGames){
+          shownGames=rows;
+          games();
+          paint();
+        }
+      }catch{
+        if(k!==generation)return;
+        const msg='<p>'+(gameCache?'Showing saved games.':'Could not load games.')+'</p>'+btn('Retry','mobileTab(7)');
+        if(gameCache)root.insertAdjacentHTML('afterbegin',msg);
+        else $("#results").innerHTML=msg;
+      }
+      return;
+    }
     if (i === 8) experiences();
     if (i === 6) {
       personal();
       if (!cached) $("#results").innerHTML = "<p>Finding recommendations…</p>";
     }
-    if (i === 7 && !loaded) $("#results").innerHTML = "<p>Finding games…</p>";
     if (i === 8 && !cached)
       $("#results").innerHTML = "<p>Finding activities…</p>";
-    if (i === 7) paint();
     const previous = state;
     try {
       const [rows] = await Promise.all([
-        i === 7 ? null : directoryData.get(),
-        read(true, i === 7 ? 5000 : 30000),
+        directoryData.get(),
+        read(true),
       ]);
       if (k !== generation) return;
       if (previous !== state) header(i);
-      if (i === 7) {
-        if (previous !== state) {
-          const redraw = () => {
-            if (k !== generation) return;
-            shownGames = state.games;
-            games();
-            paint();
-          };
-          if (dlg.open) dlg.addEventListener("close", redraw, { once: true });
-          else redraw();
-        }
-        return;
-      }
       if (cached === rows && previous === state) return;
       if (i === 8) {
         listings = rows;
@@ -1218,7 +1274,7 @@ const hub = (() => {
       if (k !== generation) return;
       const msg =
         "<p>" + safe(e.message) + "</p>" + btn("Retry", "mobileTab(" + i + ")");
-      if ((i === 7 && !loaded) || (i !== 7 && !cached))
+      if (!cached)
         $("#results").innerHTML = msg;
       else
         root.insertAdjacentHTML(
