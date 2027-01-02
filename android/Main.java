@@ -72,7 +72,7 @@ public class Main extends Activity {
   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setJavaScriptEnabled(true);
   settings.setDomStorageEnabled(true);
-  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.1"+(hasDirectory()?" NativeDirectory/1":""));
+  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.2 PhoneAlerts/1"+(hasDirectory()?" NativeDirectory/1":""));
   settings.setCacheMode(WebSettings.LOAD_DEFAULT);
   web.setWebChromeClient(new WebChromeClient(){
    public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> result,FileChooserParams params){
@@ -97,6 +97,7 @@ public class Main extends Activity {
      openUpdate(uri.toString());return true;
     }
     if("slotzo".equals(uri.getScheme())&&request.hasGesture()){
+     if("alerts".equals(uri.getHost())){Alerts.configure(Main.this,uri.getQueryParameter("account"));return true;}
      if("google".equals(uri.getHost())){
       ownerLogin="owner".equals(uri.getPathSegments().isEmpty()?"":uri.getLastPathSegment());
       googleLogin();
@@ -113,7 +114,7 @@ public class Main extends Activity {
     if(req.isForMainFrame()&&res.getStatusCode()>=400)retry();
    }
   });
-  web.loadUrl(APP);
+  web.loadUrl(APP+(getIntent().getIntExtra("openTab",0)==7?"?community=1":""));
  }
  void retry(){
   if(isFinishing()||isDestroyed())return;
@@ -221,8 +222,20 @@ public class Main extends Activity {
    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(SITE+"/android-login.html#"+challenge)));
   }catch(Exception e){verifier=null;toast("Open a browser to continue with Google.");}
  }
+ public void onRequestPermissionsResult(int code,String[] names,int[] results){
+  super.onRequestPermissionsResult(code,names,results);
+  if(code==85){
+   if(getSystemService(NotificationManager.class).areNotificationsEnabled())Alerts.refresh(this);
+   else new AlertDialog.Builder(this).setMessage("Phone alerts are off. You can enable them in Android settings.")
+    .setPositiveButton("Settings",(d,i)->Alerts.systemSettings(this)).setNegativeButton("Later",null).show();
+  }
+ }
  protected void onNewIntent(android.content.Intent intent){
   super.onNewIntent(intent);
+  if(intent.hasExtra("openTab")){
+   web.loadUrl(APP+(intent.getIntExtra("openTab",0)==7?"?community=1":""));
+   return;
+  }
   android.net.Uri uri=intent.getData();
   if(uri==null||!"slotzo".equals(uri.getScheme())||!"signin".equals(uri.getHost())||verifier==null||busy)return;
   String code=uri.getQueryParameter("code");

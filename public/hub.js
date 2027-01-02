@@ -56,7 +56,7 @@ const hub = (() => {
     loaded = true;
     refreshed = Date.now();
   };
-  const initial = () => (invite ? 7 : 0);
+  const initial = () => (invite || new URLSearchParams(location.search).has("community") ? 7 : 0);
   const area = () => prefs.area.toLowerCase();
   const title = () => "Venues in " + safe(prefs.area || "Bengaluru");
   const topics = () => [
@@ -236,6 +236,7 @@ const hub = (() => {
       if(!ownerLogin)header(mobileIndex);
       popup(
         "<h2>Notifications</h2>" +
+          (navigator.userAgent.includes("PhoneAlerts/1")?'<a class="chip active" href="slotzo://alerts?account='+encodeURIComponent(window.player.account)+'">Manage Android notifications</a>':"") +
           (state.upcoming || [])
             .map(
               (b) =>

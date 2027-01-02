@@ -17,8 +17,8 @@ android {
         applicationId = "in.slotzo.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.1"
+        versionCode = 13
+        versionName = "2.2"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -44,3 +44,20 @@ dependencies {
     implementation(libs.coil.network)
     testImplementation(libs.junit)
 }
+
+// Enable cloud delivery when the Android client configuration is present.
+val services = file("google-services.json")
+if (services.exists()) {
+    val project = groovy.json.JsonSlurper().parse(services) as Map<*, *>
+    val info = project["project_info"] as Map<*, *>
+    val client = (project["client"] as List<*>).filterIsInstance<Map<*, *>>().first {
+        ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == "in.slotzo.mobile"
+    }
+    android.defaultConfig.apply {
+        resValue("string","google_app_id",(client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString())
+        resValue("string","google_api_key",((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"].toString())
+        resValue("string","project_id",info["project_id"].toString())
+        resValue("string","gcm_defaultSenderId",info["project_number"].toString())
+    }
+}
+dependencies { implementation("com.google.firebase:firebase-messaging:24.1.2") }

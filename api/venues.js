@@ -1,3 +1,4 @@
+import {wake} from '../lib/push.js'
 import {overview} from '../lib/overview.js'
 import {initRoles,adminUsers} from '../lib/roles.js'
 let rolesReady
@@ -153,7 +154,9 @@ export default async function handler(req,res){
     }
     if(req.query.view==='hub'){
       await (hubReady??=initHub(query).catch(err=>{hubReady=null;throw err}))
-      const [status,result]=await sql.begin(tx=>hub((q,args=[])=>tx.unsafe(q,args),user,req.method,req.method==='GET'?req.query:req.body||{}))
+      const recipients=new Set()
+      const [status,result]=await sql.begin(tx=>hub((q,args=[])=>tx.unsafe(q,args),user,req.method,req.method==='GET'?req.query:req.body||{},recipients))
+      if(status===200)await wake(sql,recipients).catch(()=>console.warn('Push unavailable'))
       return res.status(status).json(result)
     }
     if(photo){

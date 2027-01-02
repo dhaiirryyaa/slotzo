@@ -1,3 +1,4 @@
+import {updates} from '../lib/push.js'
 import { PGlite } from "@electric-sql/pglite";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
@@ -40,7 +41,9 @@ assert.equal((await get(b)).games.length, 0);
 assert.equal((await post(b, { action: "join", id }))[0], 400);
 const scoped = async (user, scope) => (await hub(q,user,"GET",{scope}))[1];
 assert.deepEqual(await scoped(b,"games"), {games:[]});
-const [code,joined] = await post(b,{action:"join",id,invite});
+const recipients=new Set()
+const [code,joined] = await hub(q,b,"POST",{action:"join",id,invite},recipients);
+assert.deepEqual(recipients,new Set([a.account,b.account]));
 assert.equal(code,200);
 assert.equal(joined.status,"Joined");
 assert.equal(joined.count,2);
@@ -50,6 +53,12 @@ assert.equal((await post(b,{action:"join",id,invite}))[0],409);
 assert.deepEqual((await scoped(b,"inbox")).notices.map(n=>n.message),[joined.notice.message]);
 assert.equal((await post(c, { action: "join", id, invite }))[0], 409);
 assert.equal((await post(b, { action: "cancel", id }))[0], 409);
+await q("select pg_sleep(0.01)")
+const alerts=await updates(q,b.account,0)
+assert.equal(alerts.messages[0].message,joined.notice.message)
+assert.equal(alerts.booked,false)
+assert.deepEqual((await updates(q,c.account,0)).messages,[])
+assert.deepEqual((await updates(q,b.account,alerts.cursor)).messages,[])
 await post(b, { action: "leave", id });
 await post(a, { ...game, id, access: "Approval" });
 const [,request]=await post(c, { action: "join", id });
