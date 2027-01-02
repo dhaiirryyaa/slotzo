@@ -1,4 +1,6 @@
 import {overview} from '../lib/overview.js'
+import {initRoles,adminUsers} from '../lib/roles.js'
+let rolesReady
 import {initInstant,availability as openHours,enabled,begin,settle,deskRows,outstanding} from '../lib/instant.js'
 import {activity} from '../lib/progress.js'
 import {initProfile,profile,publicCard} from '../lib/profile.js'
@@ -76,6 +78,13 @@ export default async function handler(req,res){
       return res.status(status).json(result)
     }
     if(!directory&&!photo)await (calendarReady??=initCalendar(query).then(()=>initInstant(query)).catch(err=>{calendarReady=null;throw err}))
+    if(req.query.view==='adminUsers'){
+      if(playerApp(req))return res.status(403).json({})
+      await (profileReady??=initProfile(query).catch(err=>{profileReady=null;throw err}))
+      await (rolesReady??=initRoles(query).catch(err=>{rolesReady=null;throw err}))
+      const [code,result]=await adminUsers(query,owner,req.method,req.body||{})
+      return res.status(code).json(result)
+    }
     if(req.query.view==='overview'){
       if(req.method!=='GET'||playerApp(req))return res.status(403).json({})
       const [code,result]=await overview(query,owner,req.query.period)

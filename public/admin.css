@@ -49,3 +49,29 @@
  .adminBar h3{font-size:16px}
  .adminBar .chip{font-size:12px;padding:8px}
 }
+
+/* Users & role management */
+.admClickableCard,.admFilterCard{cursor:pointer;transition:transform .12s ease,border-color .12s ease}
+.admClickableCard:hover,.admFilterCard:hover{border-color:#84cc16;transform:translateY(-1px)}
+.admFilterCard[aria-pressed=true]{border-color:#84cc16;box-shadow:0 0 0 2px #c1fa4366}
+.admUsersBox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.admUserActions{display:flex;gap:8px;align-items:center}
+.admUserStatus{padding:10px 14px;border-radius:12px;font-size:13px;font-weight:700;margin-bottom:14px}
+.admUserStatus.ok{background:#e4f9d5;color:#165733}
+.admUserStatus.err{background:#fee2e2;color:#991b1b}
+.admUserLine{grid-template-columns:2fr .8fr .7fr 1.2fr}
+.admProv{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;text-transform:uppercase;background:var(--bg);border:1px solid var(--line);color:var(--muted);vertical-align:middle}
+.admRoleBadge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800}
+.admRoleBadge.role-player{background:#e5edf6;color:#203c56}
+.admRoleBadge.role-partner{background:#e4f9d5;color:#165733}
+.admRoleBadge.role-staff{background:#fff0c9;color:#80480d}
+.admRoleBadge.role-admin{background:#101a28;color:#c1fa45}
+.admRoleCtrl{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.admRoleCtrl select{margin:0;padding:7px 9px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.admRoleCtrl .chip{padding:7px 12px;font-size:12px}
+.admPrimaryLock{font-size:11px;font-weight:800;color:var(--muted);padding:5px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+@media(max-width:760px){
+ .admUsersBox{padding:14px}
+ .admUserLine{grid-template-columns:1fr 1fr}
+ .admRoleCtrl{grid-column:1/-1;justify-content:flex-start}
+}

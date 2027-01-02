@@ -258,7 +258,7 @@ function mobileFeed(){
 async function mobileApi(path,data){
  const response=await fetch('/api/venues'+path,data?{method:'POST',headers:{'Content-Type':'application/json','X-Slotzo':'1'},body:JSON.stringify(data)}:{cache:'no-store',...(typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{})})
  if(response.status===401&&!window.player?.guest)location.reload()
- if(!response.ok&&/^\?view=(payment|hub|profile|surveys|plans|arena|wallet)/.test(path))throw Error((await response.json()).error||(path==='?view=payment'?'Could not verify checkout. Check Bookings before retrying.':'Service temporarily unavailable. Please retry.'))
+ if(!response.ok&&/^\?view=(payment|hub|profile|surveys|plans|arena|wallet|adminUsers)/.test(path))throw Error((await response.json()).error||(path==='?view=payment'?'Could not verify checkout. Check Bookings before retrying.':'Service temporarily unavailable. Please retry.'))
  if(!response.ok)throw Error(response.status===409?'Slot changed or unavailable. Refresh and try again.':'Could not load or update venues. Please retry.')
  return response.json()
 }
