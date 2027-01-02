@@ -561,3 +561,7 @@ body.dark .phone:has(.szPro) .proTools button[aria-label="Notifications"]{displa
 .szPro .proXP div+div{gap:5px;padding-left:6px}
 .szPro .proTools button[aria-label="Notifications"]{display:none}
 @container (max-width:350px){.szPro .medals>div{font-size:10px}}
+.ratingInbox{margin:16px 0;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.ratingInbox summary{padding:16px;cursor:pointer;font-weight:800}
+.ratingInbox #playCard{margin:0}
+.szPro #statsWarning button{padding:5px 10px}

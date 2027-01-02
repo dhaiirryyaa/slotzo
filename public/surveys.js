@@ -132,26 +132,17 @@ const matchSurvey = (() => {
         );
       })
       .join("");
+    const inbox=el.closest('.ratingInbox');
+    if(inbox){
+      const count=games.filter(g=>g.pending).length;
+      inbox.querySelector('summary').textContent='Playmate ratings'+(count?' · '+count+' waiting':'');
+    }
     el.innerHTML =
       (ownerLogin
         ? "<h2>Attendance</h2><p>Confirm only players who attended. This action is final.</p>"
         : "<small>PLAY ID · " +
           code +
           "</small>" +
-          stats
-            .map(
-              (s) =>
-                '<div class="pcRow"><span>' +
-                safe(s.sport) +
-                " · " +
-                s.games +
-                " games</span><b>" +
-                (s.score == null
-                  ? "Not rated"
-                  : skill[Math.round(Number(s.score)) - 1]) +
-                "</b></div>",
-            )
-            .join("") +
           (data.cred
             ? "<small>PlayCred · " +
               data.cred.teamwork +
@@ -294,6 +285,7 @@ const matchSurvey = (() => {
         if(notices.length)slotzoToast(notices.join(' · '));
       }
       data=next;
+      root.querySelector('#statsWarning')?.remove();
 
       if (!panel()?.contains(document.activeElement) || !auto) render();
       const row = data.games.find(
@@ -308,6 +300,9 @@ const matchSurvey = (() => {
         show(row);
     } catch {
       const stats=root.querySelector('#proStats');
+      if(stats&&data&&!root.querySelector('#statsWarning')){
+        stats.insertAdjacentHTML('beforebegin','<p role="status" id="statsWarning">Showing saved stats. <button onclick="matchSurvey.refresh(false)">Retry refresh</button></p>');
+      }
       if(stats&&!data)stats.innerHTML='<button onclick="matchSurvey.refresh()">Retry statistics</button>';
       if (panel() && !data)
         panel().innerHTML =
@@ -317,7 +312,7 @@ const matchSurvey = (() => {
   function start() {
     if (!timer) {
       timer = setInterval(refresh, 60000);
-      refresh();
+      if(!panel()&&!root.querySelector(".szPro")) refresh();
     }
     if (panel() || root.querySelector(".szPro")) {
       render();

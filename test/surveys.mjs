@@ -7,7 +7,7 @@ import { initSurveys, surveys } from "../lib/surveys.js";
 const db = new PGlite();
 await db.exec(`create schema slotzo_private;
 create table slotzo_private.venues(id uuid primary key,owner uuid,name text,sport text);
-create table slotzo_private.calendar(venue uuid,day date,hour int,player uuid,guest text)`);
+create table slotzo_private.calendar(venue uuid,day date,hour int,player uuid,guest text,payment_link text,paid boolean default false)`);
 const q = async (s, args) => (await db.query(s, args)).rows;
 await initHub(q);
 await initSurveys(q);
@@ -27,6 +27,15 @@ await q(
 const call = (account, data) =>
   surveys(q, { account, username: "test" }, data ? "POST" : "GET", data);
 const read = async (account) => (await call(account))[1];
+await q("insert into slotzo_private.calendar values($1,current_date-1,10,$2,'A','pending',false)",[v,a]);
+const empty=await read(b);
+assert.equal(empty.xp,0)
+assert.equal(empty.record.games,0)
+assert.equal(empty.record.attendance,null)
+assert.equal(empty.record.venues,0)
+assert.equal(empty.record.streak,0)
+assert.equal(empty.record.activity.length,0)
+assert.ok(empty.record.badges.every(b=>!b.earned))
 const rows = (await read(owner)).games;
 assert.equal(rows.length, 2);
 const game = rows[0].id;
@@ -61,6 +70,11 @@ const after=await read(a);
 assert.equal(after.xp,35);
 assert.equal(after.record.attendance,100);
 assert.equal(after.record.venues,1);
+await q("insert into slotzo_private.calendar values($1,current_date-1,7,$2,'A',null,true)",[v,a])
+assert.equal((await read(a)).record.attendance,50)
+assert.equal((await read(a)).xp,35)
+await q("update slotzo_private.calendar set player=null where hour=7")
+assert.equal((await read(a)).record.attendance,100)
 assert.equal(after.record.badges.filter(x=>x.id==="first"&&x.earned).length,1);
 assert.equal((await activity(q,a)).filter(x=>x.reason==="First game in sport").length,1);
 await q("insert into slotzo_private.ignores values($1,$2)",[b,a]);

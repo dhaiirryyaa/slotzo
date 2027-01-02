@@ -342,6 +342,10 @@ function bookingWeek(index,date){
 async function mobileBookings(owner){
  const key=++generation
  root.innerHTML='<h2>'+(owner?'Venue bookings':'My reservations')+'</h2>'+btn(owner?'Owner dashboard':'Find venues','mobileTab('+(owner?3:0)+')','chip wideBtn')+btn('Booking history','hub.history('+owner+')')+'<div id="stream">'+rally+'</div>'
+ if(!owner){
+   root.querySelector('#stream').insertAdjacentHTML('beforebegin','<details class="ratingInbox"><summary>Playmate ratings</summary><div id="playCard">'+rally+'</div></details>')
+   matchSurvey.start()
+ }
  const {mode}=owner?{}:await mobileApi('?view=payment').catch(()=>({}))
  if(key!==generation)return
  watchMobile('mode='+(owner?'owner':'mine'),rows=>rows.map(b=>{

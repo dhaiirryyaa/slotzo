@@ -1,3 +1,5 @@
+import {initWallet,ensureWallet} from '../lib/wallet.js'
+let walletReady
 import {rememberGoogle,initProfile} from '../lib/profile.js'
 import {initResets,requestPasswordReset,confirmPasswordReset} from '../lib/reset.js'
 let resetsReady
@@ -17,6 +19,13 @@ async function accountInfo(player,app=false){
   await venueReady
   const [,owned]=await venues(query,player.account,'GET')
   if(app&&owned.length)return {ownerOnly:true,googleClientId:process.env.GOOGLE_CLIENT_ID}
+  if(!owned.length){
+    // Provision once during authenticated account setup. Profile reads stay read-only.
+    try {
+      await (walletReady??=initWallet(query).catch(e=>{walletReady=null;throw e}))
+      await ensureWallet(query,player.account)
+    } catch(e) { console.warn('Wallet setup unavailable',e.code) }
+  }
   return {...player,platformAdmin:!app&&player.account===process.env.SLOTZO_ADMIN_ID,partner:owned.length>0,owned}
 }
 const googleClient=new OAuth2Client()
@@ -45,8 +54,6 @@ export default async function handler(req,res){
     await sql.begin(async tx=>{
       await initProfile((s,args=[])=>tx.unsafe(s,args))
       await tx`update slotzo_private.player_details set public_key=null where account=${player.account}`
-      await tx`create table if not exists slotzo_private.deletion_requests(account uuid primary key, requested_at timestamptz not null default now())`
-      await tx`alter table slotzo_private.deletion_requests enable row level security`
       await tx`insert into slotzo_private.deletion_requests(account) values(${player.account}) on conflict do nothing`
     })
     return res.json({requested:true})

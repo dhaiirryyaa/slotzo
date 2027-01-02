@@ -41,4 +41,11 @@ assert.deepEqual(await publicCard(q,shared.public_key),{display_name:"Ace",bio:"
 await profile(q,a,"POST",{...edit,visible:false});
 assert.ok(!await publicCard(q,shared.public_key));
 assert.equal((await profile(q,a,"POST",{...edit,skills:{tennis:"Legend"}}))[0],400);
+const [,fresh]=await profile(q,a,'POST',{...edit,sports:' Tennis,tennis, , Tennis'})
+assert.equal(fresh.sports,'Tennis')
+assert.notEqual(fresh.public_key,shared.public_key)
+assert.ok(!await publicCard(q,shared.public_key))
+await q('insert into slotzo_private.deletion_requests(account) values ($1)',[a.account])
+assert.ok(!await publicCard(q,fresh.public_key))
+assert.equal((await profile(q,a,'POST',edit))[0],409)
 await db.close();

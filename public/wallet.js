@@ -44,7 +44,7 @@ const slotzoWallet = (() => {
             </div>
             <div class="szRefBtns">
               <button type="button" class="chip" id="szCopyRef">Copy</button>
-              <a class="chip active" href="https://wa.me/?text=${encodeURIComponent(refMsg)}" target="_blank" rel="noopener noreferrer">Share ↗</a>
+              <button type="button" class="chip active" id="shareReferral">Share ↗</button>
             </div>
           </div>
           <form id="szApplyRefForm" class="szRefForm">
@@ -78,6 +78,15 @@ const slotzoWallet = (() => {
             </div>
           </details>
         `;
+        card.querySelector("#shareReferral").onclick = async () => {
+          try {
+            if(navigator.share) return await navigator.share({title:"Join SlotZo",text:refMsg});
+            await navigator.clipboard.writeText(refMsg);
+            slotzoToast("Invite copied. Paste it into a message.");
+          } catch(err) {
+            if(err.name!=="AbortError")popup('<h2>Share invitation</h2><textarea aria-label="Invitation" rows="5" readonly onclick="this.select()">'+safe(refMsg)+'</textarea>');
+          }
+        };
         card.querySelector("#szCopyRef").onclick = async () => {
           try {
             await navigator.clipboard.writeText(w.referral_code);
@@ -88,15 +97,21 @@ const slotzoWallet = (() => {
           e.preventDefault();
           const code = e.target.elements.code.value.trim().toUpperCase();
           if (!code) return;
+          const apply=e.target.querySelector("button");
+          if(apply.disabled)return;
+          apply.disabled=true;
           try {
             const res = await api("", { action: "applyReferral", code });
             slotzoToast("₹" + res.bonus + " referral credit added!");
             load();
           } catch (err) {
+            apply.disabled=false;
             slotzoToast(err.message, true);
           }
         };
       } catch {
+        const summary=card.parentElement.querySelector("summary");
+        if(summary)summary.textContent="Wallet unavailable · Retry";
         card.innerHTML = "<p class='szWalletMuted'>Wallet temporarily unavailable.</p><button class='chip'>Retry</button>";
         card.querySelector("button").onclick=load;
       }

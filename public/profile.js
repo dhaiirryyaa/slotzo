@@ -107,6 +107,7 @@ const playerDetails = (() => {
     hero.innerHTML = rally;
     card.querySelector('#proStats').innerHTML='<div class="statSkeleton" aria-label="Fetching statistics"></div>';
     function render(p) {
+      if(!card.isConnected)return;
       cached = p;
       const initials = (p.display_name || "SZ")
         .split(/\s+/)
@@ -114,7 +115,7 @@ const playerDetails = (() => {
         .map((x) => x[0])
         .join("")
         .toUpperCase();
-      const location = p.city;
+      const location = p.city || p.locality;
       const sports = (p.sports || "").split(",").map(x=>x.trim()).filter(Boolean);
       const percent = Math.round(100*(checklist.length-missing(p).length)/checklist.length);
       hero.innerHTML = `
@@ -142,7 +143,8 @@ const playerDetails = (() => {
         const img = new Image();
         img.referrerPolicy = "no-referrer";
         img.alt = "Profile photo";
-        img.onload = () => card.querySelector(".face").replaceChildren(img);
+        const face=card.querySelector(".face");
+        img.onload = () => face.replaceChildren(img);
         img.src = p.photo;
       }
       hero.querySelector(".proEdit").onclick=()=>edit(p,render);
@@ -169,6 +171,7 @@ const playerDetails = (() => {
     load(true)
       .then(render)
       .catch(() => {
+        card.querySelector("#proStats").replaceChildren();
         hero.innerHTML = "<button>Retry loading profile</button>";
         hero.firstChild.onclick = () => {
           mobileTab(4);
