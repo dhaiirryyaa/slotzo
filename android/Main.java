@@ -72,7 +72,7 @@ public class Main extends Activity {
   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setJavaScriptEnabled(true);
   settings.setDomStorageEnabled(true);
-  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.2 PhoneAlerts/1"+(hasDirectory()?" NativeDirectory/1":""));
+  settings.setUserAgentString(settings.getUserAgentString()+" SlotZoAndroid/2.3 PhoneAlerts/1"+(hasDirectory()?" NativeDirectory/1":""));
   settings.setCacheMode(WebSettings.LOAD_DEFAULT);
   web.setWebChromeClient(new WebChromeClient(){
    public boolean onShowFileChooser(WebView view,ValueCallback<android.net.Uri[]> result,FileChooserParams params){

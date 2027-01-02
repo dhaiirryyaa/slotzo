@@ -1,3 +1,4 @@
+import {waitUntil} from '@vercel/functions'
 import {wake} from '../lib/push.js'
 import {overview} from '../lib/overview.js'
 import {initRoles,adminUsers} from '../lib/roles.js'
@@ -156,7 +157,7 @@ export default async function handler(req,res){
       await (hubReady??=initHub(query).catch(err=>{hubReady=null;throw err}))
       const recipients=new Set()
       const [status,result]=await sql.begin(tx=>hub((q,args=[])=>tx.unsafe(q,args),user,req.method,req.method==='GET'?req.query:req.body||{},recipients))
-      if(status===200)await wake(sql,recipients).catch(()=>console.warn('Push unavailable'))
+      if(status===200&&recipients.size)waitUntil(wake(sql,recipients).catch(()=>console.warn('Push unavailable')))
       return res.status(status).json(result)
     }
     if(photo){

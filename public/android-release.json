@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "2.2",
+  "versionCode": 14,
+  "versionName": "2.3",
   "minimumVersionCode": 1,
-  "notes": "Open the bell and choose Manage Android notifications for background Community updates and optional booking ideas. Background checks may be delayed."
+  "notes": "Enable Community push alerts and optional booking ideas from the notification bell. Tap a game alert to open Community."
 }
